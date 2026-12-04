@@ -263,24 +263,24 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
       <form
         onSubmit={handleSave}
-        className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
-            <p className="text-xs font-medium text-teal-700">
+            <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
               {request.documentNo || request.requestId}
             </p>
-            <h3 className="text-base font-bold text-slate-900 mt-0.5">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
               แก้ไขคำขอการลา · {request.requesterName}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
             aria-label="ปิดหน้าต่างแก้ไขใบลา"
           >
             <X className="w-5 h-5" />
@@ -288,7 +288,7 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
         </div>
 
         {isRequesterOnly && request.status === 'pending_supervisor' && (
-          <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-3">
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               เมื่อผู้ยื่นคำขอแก้ไขข้อมูลใบลา ระบบจะส่งคำขอกลับไปยังขั้นตอน &ldquo;รอผู้ตรวจสอบสถิติ&rdquo; เพื่อตรวจสอบความถูกต้องใหม่อีกครั้ง
@@ -297,12 +297,12 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
         )}
 
         {loadingPrivate ? (
-          <div className="py-8 text-center text-sm text-slate-500">กำลังโหลดรายละเอียดใบลา...</div>
+          <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">กำลังโหลดรายละเอียดใบลา...</div>
         ) : (
           <div className="space-y-4 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ประเภทการลา</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ประเภทการลา</label>
                 <select
                   value={leaveType}
                   onChange={(e) => {
@@ -315,7 +315,7 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       setAddressedTo('สาธารณสุขอำเภอดอนพุด');
                     }
                   }}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((lt) => (
                     <option key={lt} value={lt}>
@@ -327,43 +327,43 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
 
               {isVerifierOrAbove && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">เลขที่หนังสือ</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เลขที่หนังสือ</label>
                   <input
                     type="text"
                     maxLength={MAX_LENGTHS.documentNo}
                     value={documentNo}
                     onChange={(e) => setDocumentNo(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl"
+                    className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">เขียนที่</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เขียนที่</label>
                 <input
                   type="text"
                   required
                   maxLength={MAX_LENGTHS.writtenAt}
                   value={writtenAt}
                   onChange={(e) => setWrittenAt(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">เรียน</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เรียน</label>
                 <input
                   type="text"
                   required
                   maxLength={MAX_LENGTHS.addressedTo}
                   value={addressedTo}
                   onChange={(e) => setAddressedTo(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ตั้งแต่วันที่</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ตั้งแต่วันที่</label>
                 <input
                   type="date"
                   required
@@ -375,13 +375,13 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                     setEndDate(nextEnd);
                     handleDateChange(nextStart, nextEnd, leaveType);
                   }}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">{formatThaiDateFull(startDate)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{formatThaiDateFull(startDate)}</p>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ถึงวันที่</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ถึงวันที่</label>
                 <input
                   type="date"
                   required
@@ -392,13 +392,13 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                     setEndDate(nextEnd);
                     handleDateChange(startDate, nextEnd, leaveType);
                   }}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">{formatThaiDateFull(endDate)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{formatThaiDateFull(endDate)}</p>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   จำนวนวันทำการ (คำนวณอัตโนมัติ: {autoWorkingDays} วัน)
                 </label>
                 <input
@@ -408,18 +408,18 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                   max={180}
                   value={manualDays}
                   onChange={(e) => setManualDays(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ผู้ปฏิบัติงานแทน
                 </label>
                 <select
                   value={substituteUid}
                   onChange={(e) => setSubstituteUid(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">-- ไม่ระบุ / เลือกผู้รับมอบหมายงาน --</option>
                   {colleagues.map((col) => (
@@ -433,11 +433,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
               {isAdmin && (
                 <>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">หน่วยงาน</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">หน่วยงาน</label>
                     <select
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                      className="w-full min-h-[44px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                     >
                       {activeDepartments.map((d) => (
                         <option key={d} value={d}>
@@ -451,13 +451,13 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       สถานะคำขอ (ผู้ดูแลระบบ)
                     </label>
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value as LeaveStatus)}
-                      className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                      className="w-full min-h-[44px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                     >
                       {(Object.keys(LEAVE_STATUS_LABELS) as LeaveStatus[]).map((st) => (
                         <option key={st} value={st}>
@@ -468,7 +468,7 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ความเห็นผู้บังคับบัญชา
                     </label>
                     <input
@@ -476,7 +476,7 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       maxLength={MAX_LENGTHS.supervisorComment}
                       value={supervisorComment}
                       onChange={(e) => setSupervisorComment(e.target.value)}
-                      className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl"
+                      className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                 </>
@@ -484,13 +484,13 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
             </div>
 
             {leaveType === 'overseas' && (
-              <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/60">
-                <p className="text-xs font-semibold text-slate-900">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 bg-slate-50/60 dark:bg-slate-950/60">
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                   รายละเอียดบันทึกข้อความขออนุญาตไปต่างประเทศ
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ประเทศปลายทาง
                     </label>
                     <input
@@ -499,22 +499,22 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       maxLength={MAX_LENGTHS.overseasCountry}
                       value={overseasCountry}
                       onChange={(e) => setOverseasCountry(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">เพื่อ</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เพื่อ</label>
                     <input
                       type="text"
                       required
                       maxLength={MAX_LENGTHS.overseasPurpose}
                       value={overseasPurpose}
                       onChange={(e) => setOverseasPurpose(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       วันหยุดราชการ (วัน)
                     </label>
                     <input
@@ -522,11 +522,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       min={0}
                       value={holidayDays}
                       onChange={(e) => setHolidayDays(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl tabular-nums"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ช่วงวันหยุดราชการ
                     </label>
                     <input
@@ -534,11 +534,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       maxLength={100}
                       value={holidayRange}
                       onChange={(e) => setHolidayRange(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ลากิจส่วนตัว (วัน)
                     </label>
                     <input
@@ -546,11 +546,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       min={0}
                       value={personalDays}
                       onChange={(e) => setPersonalDays(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl tabular-nums"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ช่วงวันที่ลากิจ
                     </label>
                     <input
@@ -558,11 +558,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       maxLength={100}
                       value={personalRange}
                       onChange={(e) => setPersonalRange(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ลาพักผ่อน (วัน)
                     </label>
                     <input
@@ -570,11 +570,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       min={0}
                       value={vacationDays}
                       onChange={(e) => setVacationDays(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl tabular-nums"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       ช่วงวันที่ลาพักผ่อน
                     </label>
                     <input
@@ -582,38 +582,38 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                       maxLength={100}
                       value={vacationRange}
                       onChange={(e) => setVacationRange(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">อื่นๆ ระบุ</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">อื่นๆ ระบุ</label>
                     <input
                       type="text"
                       maxLength={120}
                       value={otherLabel}
                       onChange={(e) => setOtherLabel(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">วันอื่นๆ</label>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">วันอื่นๆ</label>
                       <input
                         type="number"
                         min={0}
                         value={otherDays}
                         onChange={(e) => setOtherDays(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl tabular-nums"
+                        className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">ช่วงวันที่</label>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ช่วงวันที่</label>
                       <input
                         type="text"
                         maxLength={100}
                         value={otherRange}
                         onChange={(e) => setOtherRange(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                        className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                       />
                     </div>
                   </div>
@@ -622,19 +622,19 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">เหตุผลการลา</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เหตุผลการลา</label>
               <textarea
                 rows={2}
                 maxLength={MAX_LENGTHS.reason}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                className="w-full px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ที่อยู่ติดต่อระหว่างลา
                 </label>
                 <input
@@ -642,11 +642,11 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                   maxLength={MAX_LENGTHS.contactAddress}
                   value={contactAddress}
                   onChange={(e) => setContactAddress(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   หมายเลขโทรศัพท์ติดต่อได้
                 </label>
                 <input
@@ -654,7 +654,7 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                   maxLength={MAX_LENGTHS.phone}
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
             </div>
@@ -662,24 +662,24 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
         )}
 
         {err && (
-          <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+          <div className="flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl p-3">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{err}</span>
           </div>
         )}
 
-        <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+        <div className="flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl cursor-pointer"
+            className="min-h-[44px] px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
           >
             ยกเลิก
           </button>
           <button
             type="submit"
             disabled={saving || loadingPrivate}
-            className="min-h-[44px] px-5 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-5 py-2 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไขใบลา'}</span>

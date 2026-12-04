@@ -360,8 +360,8 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
         <div
           className={`border rounded-xl p-4 flex items-center justify-between gap-3 ${
             deepLinkBanner.validToken
-              ? 'bg-teal-50 border-teal-200 text-teal-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
+              ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200'
+              : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200'
           }`}
         >
           <div className="flex items-center gap-2.5 text-sm">
@@ -377,12 +377,12 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Queue */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-slate-100 space-y-3">
-            <h2 className="text-base font-semibold text-slate-900">
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               ศูนย์อนุมัติและแจ้งเตือนผ่าน Telegram
             </h2>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
               {(
                 [
                   { id: 'pending', label: 'รอดำเนินการ' },
@@ -396,8 +396,8 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                   onClick={() => setFilterMode(tab.id)}
                   className={`flex-1 min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     filterMode === tab.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
                   {tab.label}
@@ -407,11 +407,11 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
           </div>
 
           {visibleRequests.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
+            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               ไม่มีรายการคำขอการลาในหมวดหมู่นี้
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
               {visibleRequests.map((req) => {
                 const isSelected = activeReq?.requestId === req.requestId;
                 return (
@@ -420,31 +420,31 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                     type="button"
                     onClick={() => onSelectRequest(req)}
                     className={`w-full text-left p-4 transition-colors cursor-pointer ${
-                      isSelected ? 'bg-teal-50/70' : 'hover:bg-slate-50'
+                      isSelected ? 'bg-teal-50/70 dark:bg-teal-950/35' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{req.requesterName}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{req.requesterName}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           {LEAVE_TYPE_LABELS[req.leaveType]} · {req.department}
                         </p>
                       </div>
-                      <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
                         {req.workingDays} วัน
                       </span>
                     </div>
                     <div className="mt-2 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 tabular-nums">
+                      <span className="text-slate-500 dark:text-slate-400 tabular-nums">
                         {formatThaiDateShort(req.startDate)} – {formatThaiDateShort(req.endDate)}
                       </span>
                       <span
                         className={`font-medium ${
                           req.status === 'approved'
-                            ? 'text-emerald-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : req.status === 'rejected' || req.status === 'cancelled'
-                              ? 'text-rose-700'
-                              : 'text-amber-700'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         {LEAVE_STATUS_LABELS[req.status]}
@@ -460,21 +460,21 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
         {/* Right Detail, Approval Actions & Telegram Real-Time Card */}
         <div className="lg:col-span-7 space-y-6">
           {!activeReq ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               เลือกคำขอการลาจากรายการด้านซ้ายเพื่อตรวจสอบรายละเอียด อนุมัติ หรือส่งแจ้งเตือนผ่าน Telegram
             </div>
           ) : (
             <>
-              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                   <div>
-                    <p className="text-xs font-medium text-teal-700">
+                    <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
                       {activeReq.documentNo ?? activeReq.requestId} · {LEAVE_STATUS_LABELS[activeReq.status]}
                     </p>
-                    <h3 className="text-xl font-bold text-slate-900 mt-1">
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-1">
                       {activeReq.requesterName}
                     </h3>
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       {activeReq.requesterPosition} · {activeReq.department}
                     </p>
                   </div>
@@ -486,7 +486,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditModalOpen(true)}
-                        className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                        className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
                       >
                         <Pencil className="w-4 h-4" />
                         <span>แก้ไขใบลา</span>
@@ -495,7 +495,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenPrint(activeReq)}
-                      className="min-h-[44px] px-4 py-2 text-sm font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-xl inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-4 py-2 text-sm font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60 rounded-xl inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
                     >
                       <Printer className="w-4 h-4" />
                       <span>พิมพ์แบบฟอร์ม PDF</span>
@@ -504,57 +504,57 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                  <div className="border border-slate-200 rounded-xl p-3">
-                    <p className="text-xs text-slate-500">ประเภท</p>
-                    <p className="font-semibold text-slate-900 mt-0.5">
+                  <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-xl p-3">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">ประเภท</p>
+                    <p className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                       {LEAVE_TYPE_LABELS[activeReq.leaveType]}
                     </p>
                   </div>
-                  <div className="border border-slate-200 rounded-xl p-3">
-                    <p className="text-xs text-slate-500">จำนวนวันลา</p>
-                    <p className="font-semibold text-teal-700 tabular-nums mt-0.5">
+                  <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-xl p-3">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">จำนวนวันลา</p>
+                    <p className="font-semibold text-teal-700 dark:text-teal-400 tabular-nums mt-0.5">
                       {activeReq.workingDays} วันทำการ
                     </p>
                   </div>
-                  <div className="border border-slate-200 rounded-xl p-3 col-span-2">
-                    <p className="text-xs text-slate-500">ช่วงวันที่ลา</p>
-                    <p className="font-semibold text-slate-900 mt-0.5">
+                  <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-xl p-3 col-span-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">ช่วงวันที่ลา</p>
+                    <p className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                       {formatThaiDateFull(activeReq.startDate)} ถึง {formatThaiDateFull(activeReq.endDate)}
                     </p>
                   </div>
                 </div>
 
-                <div className="text-sm space-y-2 border-t border-slate-100 pt-4">
+                <div className="text-sm space-y-2 border-t border-slate-100 dark:border-slate-800 pt-4">
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500">ผู้ปฏิบัติงานแทน</span>
-                    <span className="font-medium text-slate-900">
+                    <span className="text-slate-500 dark:text-slate-400">ผู้ปฏิบัติงานแทน</span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
                       {activeReq.substituteName || '-'}
                     </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-slate-500">สถิติลามาแล้ว (ปีงบ {activeReq.fiscalYear})</span>
-                    <span className="font-medium text-slate-900 tabular-nums">
+                    <span className="text-slate-500 dark:text-slate-400">สถิติลามาแล้ว (ปีงบ {activeReq.fiscalYear})</span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100 tabular-nums">
                       {activeReq.priorUsedDays} วันทำการ
                     </span>
                   </div>
                   {privateDetails && (
                     <>
                       <div className="flex justify-between gap-4">
-                        <span className="text-slate-500">เหตุผลการลา</span>
-                        <span className="font-medium text-slate-900 text-right">
+                        <span className="text-slate-500 dark:text-slate-400">เหตุผลการลา</span>
+                        <span className="font-medium text-slate-900 dark:text-slate-100 text-right">
                           {privateDetails.reason || '-'}
                         </span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-slate-500">ติดต่อระหว่างลา</span>
-                        <span className="font-medium text-slate-900 text-right">
+                        <span className="text-slate-500 dark:text-slate-400">ติดต่อระหว่างลา</span>
+                        <span className="font-medium text-slate-900 dark:text-slate-100 text-right">
                           {privateDetails.contactAddress || '-'} ({privateDetails.contactPhone || '-'})
                         </span>
                       </div>
                       {activeReq.leaveType === 'overseas' && (
                         <div className="flex justify-between gap-4">
-                          <span className="text-slate-500">ประเทศ / วัตถุประสงค์</span>
-                          <span className="font-medium text-slate-900 text-right">
+                          <span className="text-slate-500 dark:text-slate-400">ประเทศ / วัตถุประสงค์</span>
+                          <span className="font-medium text-slate-900 dark:text-slate-100 text-right">
                             {privateDetails.overseasCountry} · {privateDetails.overseasPurpose}
                           </span>
                         </div>
@@ -564,12 +564,12 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                 </div>
 
                 {actionMsg && (
-                  <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  <div className="text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-xl p-3">
                     {actionMsg}
                   </div>
                 )}
                 {actionErr && (
-                  <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl p-3">
                     {actionErr}
                   </div>
                 )}
@@ -577,10 +577,10 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                 {/* Approval Action Controls */}
                 {(activeReq.status === 'pending_verifier' ||
                   activeReq.status === 'pending_supervisor') && (
-                  <div className="border-t border-slate-100 pt-4 space-y-3">
+                  <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3">
                     {(canVerify || canApprove) && (
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                           ความเห็นผู้ตรวจสอบ / ผู้บังคับบัญชา
                         </label>
                         <input
@@ -589,7 +589,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                           value={comment}
                           onChange={(e) => setComment(e.target.value)}
                           placeholder="เช่น เห็นสมควรอนุญาต / มอบหมายงานเรียบร้อย"
-                          className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                          className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                         />
                       </div>
                     )}
@@ -600,7 +600,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                           type="button"
                           disabled={processing}
                           onClick={() => void handleVerifyStep(activeReq)}
-                          className="flex-1 min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                          className="flex-1 min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <Clock className="w-4 h-4" />
                           <span>รับรองสถิติและส่งต่อผู้มีอำนาจอนุญาต</span>
@@ -613,7 +613,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                             type="button"
                             disabled={processing}
                             onClick={() => void handleFinalDecision(activeReq, 'approved')}
-                            className="flex-1 min-h-[44px] px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                            className="flex-1 min-h-[44px] px-4 py-2 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <CheckCircle2 className="w-4 h-4" />
                             <span>อนุญาตการลา</span>
@@ -622,7 +622,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                             type="button"
                             disabled={processing}
                             onClick={() => void handleFinalDecision(activeReq, 'rejected')}
-                            className="min-h-[44px] px-4 py-2 bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 disabled:opacity-50 text-sm font-medium rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                            className="min-h-[44px] px-4 py-2 bg-white dark:bg-slate-950 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-50 text-sm font-medium rounded-xl flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <XCircle className="w-4 h-4" />
                             <span>ไม่อนุญาต</span>
@@ -635,7 +635,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                           type="button"
                           disabled={processing}
                           onClick={() => void handleCancelOwn(activeReq)}
-                          className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-medium rounded-xl cursor-pointer"
+                          className="min-h-[44px] px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium rounded-xl cursor-pointer"
                         >
                           ยกเลิกคำขอ
                         </button>
@@ -646,46 +646,46 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
               </div>
 
               {/* Telegram Real-Time Approval Notification & Inline Keyboard Card */}
-              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                   <div>
-                    <h4 className="text-base font-semibold text-slate-900">
+                    <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                       ระบบแจ้งเตือนและอนุมัติผ่าน Telegram แบบเรียลไทม์
                     </h4>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       ส่งข้อความแจ้งเตือนผ่าน Telegram Bot พร้อมปุ่ม Inline Keyboard ลงนามอนุมัติที่เข้ารหัสยืนยันตัวตน
                     </p>
                   </div>
-                  <MessageSquare className="w-5 h-5 text-sky-600 shrink-0" />
+                  <MessageSquare className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
                 </div>
 
                 {/* Telegram Bot Message Preview */}
                 <div className="max-w-sm space-y-1.5">
-                  <div className="border border-sky-200 rounded-2xl overflow-hidden bg-sky-50/50 p-4 space-y-2 text-xs">
-                    <p className="font-bold text-slate-900">สสอ.ดอนพุด · แจ้งเตือนคำขออนุมัติการลา</p>
-                    <p className="italic text-sky-800">
+                  <div className="border border-sky-200 dark:border-sky-900 rounded-2xl overflow-hidden bg-sky-50/50 dark:bg-sky-950/30 p-4 space-y-2 text-xs">
+                    <p className="font-bold text-slate-900 dark:text-slate-100">สสอ.ดอนพุด · แจ้งเตือนคำขออนุมัติการลา</p>
+                    <p className="italic text-sky-800 dark:text-sky-300">
                       {activeReq.status === 'pending_verifier'
                         ? 'รอผู้ตรวจสอบรับรองสถิติการลา'
                         : activeReq.status === 'pending_supervisor'
                           ? 'รอสาธารณสุขอำเภอพิจารณาอนุมัติ'
                           : LEAVE_STATUS_LABELS[activeReq.status]}
                     </p>
-                    <div className="border-t border-sky-200/70 pt-2 space-y-1 text-slate-700">
+                    <div className="border-t border-sky-200/70 dark:border-sky-900/70 pt-2 space-y-1 text-slate-700 dark:text-slate-300">
                       <p>
-                        <strong className="text-slate-900">ผู้ขอลา:</strong> {activeReq.requesterName}
+                        <strong className="text-slate-900 dark:text-slate-100">ผู้ขอลา:</strong> {activeReq.requesterName}
                       </p>
                       <p>
-                        <strong className="text-slate-900">สังกัด:</strong> {activeReq.requesterPosition} ·{' '}
+                        <strong className="text-slate-900 dark:text-slate-100">สังกัด:</strong> {activeReq.requesterPosition} ·{' '}
                         {activeReq.department}
                       </p>
                       <p>
-                        <strong className="text-slate-900">ประเภท:</strong>{' '}
+                        <strong className="text-slate-900 dark:text-slate-100">ประเภท:</strong>{' '}
                         {LEAVE_TYPE_LABELS[activeReq.leaveType]}
                       </p>
                       <p>
-                        <strong className="text-slate-900">ระยะเวลา:</strong>{' '}
+                        <strong className="text-slate-900 dark:text-slate-100">ระยะเวลา:</strong>{' '}
                         {formatThaiDateFull(activeReq.startDate)} – {formatThaiDateFull(activeReq.endDate)}{' '}
-                        <strong className="text-teal-700 tabular-nums">({activeReq.workingDays} วันทำการ)</strong>
+                        <strong className="text-teal-700 dark:text-teal-400 tabular-nums">({activeReq.workingDays} วันทำการ)</strong>
                       </p>
                     </div>
                   </div>
@@ -719,7 +719,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                       href={telegramPreview.shareUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[44px] px-4 py-2 bg-white border border-sky-600 text-sky-700 hover:bg-sky-50 text-sm font-medium rounded-xl inline-flex items-center gap-2"
+                      className="min-h-[44px] px-4 py-2 bg-white dark:bg-slate-950 border border-sky-600 dark:border-sky-500 text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-sm font-medium rounded-xl inline-flex items-center gap-2"
                     >
                       <ExternalLink className="w-4 h-4" />
                       <span>เปิดแอป Telegram เพื่อส่งให้ผู้อนุมัติ</span>
@@ -730,9 +730,9 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyUrl(telegramPreview.approvalUrl)}
-                      className="min-h-[44px] px-3.5 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedUrl ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์อนุมัติ'}</span>
                     </button>
                   )}
@@ -740,16 +740,16 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
 
                 {/* Audit Trail */}
                 {auditLogs.length > 0 && (
-                  <div className="border-t border-slate-100 pt-4 space-y-2">
-                    <p className="text-xs font-medium text-slate-500">ประวัติการดำเนินการ (Audit Trail)</p>
+                  <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">ประวัติการดำเนินการ (Audit Trail)</p>
                     <div className="space-y-2">
                       {auditLogs.map((log, i) => (
                         <div
                           key={log.id ?? i}
-                          className="flex items-start justify-between gap-2 text-xs text-slate-600"
+                          className="flex items-start justify-between gap-2 text-xs text-slate-600 dark:text-slate-400"
                         >
                           <span>
-                            <strong className="text-slate-900">{log.actorName}</strong> · {log.note || log.action}
+                            <strong className="text-slate-900 dark:text-slate-100">{log.actorName}</strong> · {log.note || log.action}
                           </span>
                         </div>
                       ))}

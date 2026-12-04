@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ShieldCheck, Lock, Smartphone, FileText, LogIn, LogOut } from 'lucide-react';
+import { ShieldCheck, Lock, Smartphone, FileText, LogIn, LogOut, Sun, Moon } from 'lucide-react';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
 import { DON_PHUT_DEPARTMENTS, MAX_LENGTHS } from '../types/leave';
 import type { EmploymentType, StaffPublicProfile } from '../types/leave';
+import type { ThemeMode } from '../lib/theme';
 
 interface AuthGateProps {
   mode: 'login' | 'onboarding';
   userEmail?: string;
   userUid?: string;
   displayName?: string;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   onProfileCreated?: (profile: StaffPublicProfile) => void;
 }
 
@@ -27,6 +30,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   userEmail,
   userUid,
   displayName,
+  theme = 'light',
+  onToggleTheme,
   onProfileCreated,
 }) => {
   const [signingIn, setSigningIn] = useState(false);
@@ -127,32 +132,44 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (mode === 'onboarding') {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-6">
-        <div className="max-w-xl w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
             <div>
-              <p className="text-xs font-medium text-teal-700">ลงทะเบียนบุคลากรครั้งแรก</p>
-              <h1 className="text-xl font-semibold text-slate-900 mt-1">
+              <p className="text-xs font-medium text-teal-700 dark:text-teal-400">ลงทะเบียนบุคลากรครั้งแรก</p>
+              <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-1">
                 ข้อมูลทะเบียนประวัติบุคลากร สสอ.ดอนพุด
               </h1>
-              <p className="text-sm text-slate-600 mt-1">
+              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
                 เข้าสู่ระบบด้วยบัญชี {userEmail} · ข้อมูลติดต่อส่วนตัวถูกแยกจัดเก็บแบบจำกัดสิทธิ์
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => signOut(auth)}
-              className="min-h-[44px] px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-200 rounded-xl flex items-center gap-1.5 shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-              ออก
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {onToggleTheme && (
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  aria-label={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+                  className="min-h-[44px] min-w-[44px] p-2 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center justify-center cursor-pointer"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => signOut(auth)}
+                className="min-h-[44px] px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                ออก
+              </button>
+            </div>
           </div>
 
           <form onSubmit={handleCreateProfile} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   ชื่อ-นามสกุล (พร้อมคำนำหน้า)
                 </label>
                 <input
@@ -162,30 +179,30 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="เช่น นางสาวรักดี ใจชื่น"
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">ตำแหน่ง</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">ตำแหน่ง</label>
                 <input
                   type="text"
                   required
                   maxLength={MAX_LENGTHS.position}
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   หน่วยงานสังกัด
                 </label>
                 <select
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 >
                   {DON_PHUT_DEPARTMENTS.map((dept) => (
                     <option key={dept} value={dept}>
@@ -196,13 +213,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   ประเภทบุคลากร
                 </label>
                 <select
                   value={employmentType}
                   onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 >
                   {EMPLOYMENT_TYPES.map((type) => (
                     <option key={type} value={type}>
@@ -213,7 +230,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   หมายเลขโทรศัพท์ติดต่อ (ข้อมูลส่วนบุคคล)
                 </label>
                 <input
@@ -222,12 +239,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="08x-xxx-xxxx"
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   อายุ (ปี) สำหรับบัตรบันทึกการลา
                 </label>
                 <input
@@ -236,12 +253,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   max={90}
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   บรรจุเมื่อ (วัน เดือน ปี)
                 </label>
                 <input
@@ -250,12 +267,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   value={hireDate}
                   onChange={(e) => setHireDate(e.target.value)}
                   placeholder="1 ตุลาคม 2562"
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   ที่อยู่ติดต่อระหว่างลา (ข้อมูลส่วนบุคคล)
                 </label>
                 <input
@@ -264,13 +281,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   value={contactAddress}
                   onChange={(e) => setContactAddress(e.target.value)}
                   placeholder="บ้านเลขที่ หมู่ ตำบล อำเภอดอนพุด จังหวัดสระบุรี"
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
             </div>
 
             {authError && (
-              <p className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
+              <p className="text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-xl px-3.5 py-2.5">
                 {authError}
               </p>
             )}
@@ -278,7 +295,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="w-full min-h-[48px] bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-medium rounded-xl transition-colors"
+              className="w-full min-h-[48px] bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-sm font-medium rounded-xl transition-colors cursor-pointer"
             >
               {saving ? 'กำลังบันทึกข้อมูลอย่างปลอดภัย...' : 'บันทึกทะเบียนบุคลากรและเข้าใช้งานระบบ'}
             </button>
@@ -289,17 +306,35 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between p-4 sm:p-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between p-4 sm:p-8">
+      {onToggleTheme && (
+        <div className="max-w-5xl w-full mx-auto flex justify-end pb-2">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+            className="min-h-[40px] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-slate-600" />
+            )}
+            <span>{theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด'}</span>
+          </button>
+        </div>
+      )}
+
       <div className="max-w-5xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
           <div className="space-y-3">
-            <p className="text-xs font-medium text-teal-700">
+            <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
               สำนักงานสาธารณสุขอำเภอดอนพุด · จังหวัดสระบุรี
             </p>
-            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight text-balance">
+            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100 tracking-tight text-balance">
               ระบบบริหารจัดการการลาออนไลน์อัจฉริยะ สสอ.ดอนพุด
             </h1>
-            <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
+            <p className="text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
               ยื่นใบลาด้วย AI ผู้ช่วยอัจฉริยะ แจ้งเตือนและอนุมัติแบบเรียลไทม์ผ่านแอปพลิเคชัน Telegram
               ติดตามสถิติบุคลากรบนแดชบอร์ดผู้บริหาร และพิมพ์แบบฟอร์มใบลา บัตรบันทึกการลา
               และบันทึกข้อความไปต่างประเทศเป็น PDF ได้โดยอัตโนมัติ
@@ -307,42 +342,42 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-teal-700">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span className="text-sm font-semibold text-slate-900">แยกเก็บข้อมูลส่วนบุคคล</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">แยกเก็บข้อมูลส่วนบุคคล</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 เบอร์โทร ที่อยู่ และข้อมูลเฉพาะบุคคลถูกแยกจัดเก็บแบบจำกัดสิทธิ์เฉพาะเจ้าของและผู้ตรวจสอบ
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-teal-700">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
                 <Smartphone className="w-4 h-4 shrink-0" />
-                <span className="text-sm font-semibold text-slate-900">แจ้งเตือนอนุมัติผ่าน Telegram</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">แจ้งเตือนอนุมัติผ่าน Telegram</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 ส่งข้อความแจ้งเตือนผ่าน Telegram Bot พร้อมปุ่มลิงก์ลงนามอนุมัติแบบเรียลไทม์ ใช้งานได้บนมือถือทุกรุ่น
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-teal-700">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
                 <FileText className="w-4 h-4 shrink-0" />
-                <span className="text-sm font-semibold text-slate-900">พิมพ์แบบฟอร์มราชการ PDF</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">พิมพ์แบบฟอร์มราชการ PDF</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 รองรับแบบใบลาพักผ่อน บัตรบันทึกการลาข้าราชการ และบันทึกข้อความขออนุญาตไปต่างประเทศ
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-teal-700">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
                 <Lock className="w-4 h-4 shrink-0" />
-                <span className="text-sm font-semibold text-slate-900">ควบคุมสิทธิ์ตามตำแหน่งงาน</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">ควบคุมสิทธิ์ตามตำแหน่งงาน</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 ตรวจสอบความถูกต้องทั้งระดับผู้ตรวจสอบสถิติ สาธารณสุขอำเภอ และผู้ดูแลระบบ
               </p>
             </div>
@@ -350,16 +385,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         </div>
 
         <div className="lg:col-span-5 flex items-center">
-          <div className="w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5">
-              <h2 className="text-xl font-semibold text-slate-900">เข้าสู่ระบบบุคลากร</h2>
-              <p className="text-sm text-slate-600">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">เข้าสู่ระบบบุคลากร</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 ยืนยันตัวตนด้วยบัญชี Google ที่ได้รับการรับรองอีเมลเพื่อเข้าถึงฐานข้อมูลการลา
               </p>
             </div>
 
             {authError && (
-              <div className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+              <div className="text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-xl p-3">
                 {authError}
               </div>
             )}
@@ -368,13 +403,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               type="button"
               onClick={handleGoogleLogin}
               disabled={signingIn}
-              className="w-full min-h-[48px] px-4 py-3 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] px-4 py-3 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
             >
               <LogIn className="w-4 h-4 shrink-0" />
               <span>{signingIn ? 'กำลังตรวจสอบสิทธิ์...' : 'เข้าสู่ระบบด้วย Google'}</span>
             </button>
 
-            <div className="border-t border-slate-100 pt-4 text-xs text-slate-500 space-y-1">
+            <div className="border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-500 dark:text-slate-400 space-y-1">
               <p>ครอบคลุมหน่วยงานในสังกัดอำเภอดอนพุด จังหวัดสระบุรี</p>
               <p>
                 สสอ.ดอนพุด · รพ.สต.ดอนพุด · รพ.สต.ดงตะงาว · รพ.สต.ไผ่หลิ่ว · รพ.สต.บ้านหลวง · รพ.สต.บ้านรี · รพ.สต.บ้านหนองมน

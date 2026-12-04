@@ -13,6 +13,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { EditLeaveModal } from './EditLeaveModal';
+import { MonthlyLeaveChart } from './MonthlyLeaveChart';
 import { SharedLeaveCalendar } from './SharedLeaveCalendar';
 import {
   DON_PHUT_DEPARTMENTS,
@@ -206,7 +207,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     switch (status) {
       case 'approved':
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             {LEAVE_STATUS_LABELS[status]}
           </span>
@@ -214,14 +215,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       case 'rejected':
       case 'cancelled':
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 dark:text-rose-400">
             <XCircle className="w-3.5 h-3.5 shrink-0" />
             {LEAVE_STATUS_LABELS[status]}
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
             <Clock className="w-3.5 h-3.5 shrink-0" />
             {LEAVE_STATUS_LABELS[status]}
           </span>
@@ -241,10 +242,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* Executive Header Strip */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             ปีงบประมาณ พ.ศ. {fiscalFilter} · {currentStaff.department}
           </p>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight mt-0.5">
             แดชบอร์ดสถิติการลาและติดตามอัตรากำลังบุคลากร
           </h2>
         </div>
@@ -254,7 +255,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             aria-label="เลือกปีงบประมาณ"
             value={fiscalFilter}
             onChange={(e) => setFiscalFilter(Number(e.target.value))}
-            className="min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-700 tabular-nums"
+            className="min-h-[44px] px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 tabular-nums"
           >
             {[getCurrentFiscalYear() + 1, getCurrentFiscalYear(), getCurrentFiscalYear() - 1].map(
               (fy) => (
@@ -270,7 +271,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               type="button"
               onClick={handleSeed}
               disabled={seeding}
-              className="min-h-[44px] px-4 py-2 text-sm font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-xl flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 text-sm font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60 rounded-xl flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Database className="w-4 h-4 shrink-0" />
               <span>{seeding ? 'กำลังนำเข้าข้อมูล...' : 'โหลดข้อมูลตัวอย่าง สสอ.ดอนพุด'}</span>
@@ -280,7 +281,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('apply')}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-xl flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <CalendarDays className="w-4 h-4 shrink-0" />
             <span>ยื่นใบลาใหม่</span>
@@ -290,61 +291,61 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
       {/* 4-Column Executive KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500">คำขอรอพิจารณาอนุมัติ</p>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">คำขอรอพิจารณาอนุมัติ</p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
               {stats.pendingCount}
             </span>
             <button
               type="button"
               onClick={() => onNavigateTab('approvals')}
-              className="text-xs font-medium text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 whitespace-nowrap"
+              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:text-teal-800 dark:hover:text-teal-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
               ตรวจสอบ
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          <p className="text-xs text-slate-500 mt-1">ส่งแจ้งเตือน Telegram แบบเรียลไทม์</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">ส่งแจ้งเตือน Telegram แบบเรียลไทม์</p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500">บุคลากรลาวันนี้</p>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">บุคลากรลาวันนี้</p>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
               {stats.onLeaveToday}
             </span>
-            <span className="text-xs text-slate-500 tabular-nums">
+            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               / {stats.activeStaffCount} คน
             </span>
           </div>
-          <p className="text-xs text-emerald-700 font-medium mt-1 tabular-nums">
+          <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1 tabular-nums">
             ความพร้อมบริการ {stats.readinessPct}%
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500">วันลาที่อนุมัติรวม (ปี {fiscalFilter})</p>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">วันลาที่อนุมัติรวม (ปี {fiscalFilter})</p>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
               {stats.approvedDays}
             </span>
-            <span className="text-xs text-slate-500">วันทำการ</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">วันทำการ</span>
           </div>
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
             จากคำขอทั้งหมด {fiscalRequests.length} รายการ
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500">สิทธิลาพักผ่อนคงเหลือของคุณ</p>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">สิทธิลาพักผ่อนคงเหลือของคุณ</p>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-bold text-teal-700 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-teal-700 dark:text-teal-400 tabular-nums">
               {myRemainingVacation}
             </span>
-            <span className="text-xs text-slate-500">วันทำการ</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">วันทำการ</span>
           </div>
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
             สะสม {currentStaff.accumulatedVacationDays} + ปีนี้ {currentStaff.annualVacationQuota} · ใช้แล้ว{' '}
             {currentStaff.usedVacationDays}
           </p>
@@ -354,18 +355,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* Analytics + AI Executive Briefing Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Department & Leave Type Breakdown */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-6">
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-6">
           <div>
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   สถิติวันลาแยกตามหน่วยงานในสังกัด
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   นับเฉพาะวันทำการของคำขอที่ได้รับอนุมัติในปีงบประมาณ {fiscalFilter}
                 </p>
               </div>
-              <Users className="w-4 h-4 text-slate-400 shrink-0" />
+              <Users className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
             </div>
 
             <div className="mt-4 space-y-3.5">
@@ -374,14 +375,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 return (
                   <div key={item.dept} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-800 truncate">{item.dept}</span>
-                      <span className="text-slate-600 tabular-nums shrink-0">
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{item.dept}</span>
+                      <span className="text-slate-600 dark:text-slate-400 tabular-nums shrink-0">
                         {item.totalDays} วัน · {item.requestCount} ครั้ง · {item.staffCount} คน
                       </span>
                     </div>
-                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-teal-600 rounded-full transition-all duration-300"
+                        className="h-full bg-teal-600 dark:bg-teal-500 rounded-full transition-all duration-300"
                         style={{ width: `${Math.max(item.totalDays > 0 ? 6 : 0, widthPct)}%` }}
                       />
                     </div>
@@ -391,16 +392,16 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100">
-            <p className="text-xs font-medium text-slate-500 mb-3">แยกตามประเภทการลา</p>
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">แยกตามประเภทการลา</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {stats.byLeaveType.slice(0, 4).map((lt) => (
-                <div key={lt.type} className="border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 truncate">{lt.label}</p>
-                  <p className="text-lg font-semibold text-slate-900 tabular-nums mt-0.5">
-                    {lt.days} <span className="text-xs font-normal text-slate-500">วัน</span>
+                <div key={lt.type} className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-3">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{lt.label}</p>
+                  <p className="text-lg font-semibold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
+                    {lt.days} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">วัน</span>
                   </p>
-                  <p className="text-[11px] text-slate-500 tabular-nums">{lt.count} รายการ</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{lt.count} รายการ</p>
                 </div>
               ))}
             </div>
@@ -408,35 +409,35 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         </div>
 
         {/* AI Executive Briefing */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   AI วิเคราะห์สถิติสำหรับผู้บริหาร
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   ประมวลผลภาพรวมอัตรากำลังแบบไม่เปิดเผยข้อมูลส่วนบุคคล
                 </p>
               </div>
-              <Sparkles className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+              <Sparkles className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" />
             </div>
 
             {aiError && (
-              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl p-3">
                 {aiError}
               </div>
             )}
 
             {aiInsight ? (
               <div className="space-y-3 text-sm">
-                <p className="font-semibold text-slate-900">{aiInsight.headline}</p>
-                <p className="text-slate-600 text-xs leading-relaxed">{aiInsight.executiveSummary}</p>
+                <p className="font-semibold text-slate-900 dark:text-slate-100">{aiInsight.headline}</p>
+                <p className="text-slate-600 dark:text-slate-300 text-xs leading-relaxed">{aiInsight.executiveSummary}</p>
 
                 {aiInsight.highlights.length > 0 && (
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-slate-800">ประเด็นสำคัญ</p>
-                    <ul className="space-y-1 text-xs text-slate-600 list-disc pl-4">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">ประเด็นสำคัญ</p>
+                    <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
                       {aiInsight.highlights.map((h, i) => (
                         <li key={i}>{h}</li>
                       ))}
@@ -446,8 +447,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
                 {aiInsight.recommendations.length > 0 && (
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-teal-800">ข้อเสนอแนะเชิงบริหาร</p>
-                    <ul className="space-y-1 text-xs text-slate-600 list-disc pl-4">
+                    <p className="text-xs font-semibold text-teal-800 dark:text-teal-400">ข้อเสนอแนะเชิงบริหาร</p>
+                    <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
                       {aiInsight.recommendations.map((rec, i) => (
                         <li key={i}>{rec}</li>
                       ))}
@@ -457,7 +458,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
             ) : (
               <div className="py-6 text-center space-y-2">
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   กดปุ่มด้านล่างเพื่อให้ AI สรุปแนวโน้มการลาและความพร้อมอัตรากำลังของ รพ.สต. ทั้ง 6 แห่งและ สสอ.ดอนพุด
                 </p>
               </div>
@@ -468,13 +469,22 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             type="button"
             onClick={handleGenerateAiBriefing}
             disabled={aiLoading}
-            className="w-full min-h-[44px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-[44px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Sparkles className="w-4 h-4 shrink-0" />
             <span>{aiLoading ? 'กำลังวิเคราะห์ข้อมูลสถิติ...' : 'สร้างบทสรุปผู้บริหารด้วย AI'}</span>
           </button>
         </div>
       </div>
+
+      {/* Monthly Leave Types Requested Chart (Recharts) */}
+      <MonthlyLeaveChart
+        leaveRequests={leaveRequests}
+        fiscalYear={fiscalFilter}
+        departments={activeDepartments}
+        loading={loading}
+        onCreateLeave={() => onNavigateTab('apply')}
+      />
 
       {/* Shared Leave & Staffing Coverage Calendar */}
       <SharedLeaveCalendar
@@ -486,24 +496,24 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       />
 
       {/* Leave Requests Directory & Quick PDF Print */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">รายการคำขอการลาทั้งหมด</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">รายการคำขอการลาทั้งหมด</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               กรองตามสถานะหรือหน่วยงาน และสั่งพิมพ์แบบฟอร์มราชการเป็น PDF ได้ทันที
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาชื่อ ตำแหน่ง หรือเลขที่หนังสือ..."
-                className="w-full sm:w-64 min-h-[44px] pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full sm:w-64 min-h-[44px] pl-9 pr-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
@@ -511,7 +521,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               aria-label="กรองตามหน่วยงาน"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-700"
+              className="min-h-[44px] px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200"
             >
               <option value="all">ทุกหน่วยงานในสังกัด</option>
               {activeDepartments.map((dept) => (
@@ -524,12 +534,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         </div>
 
         {editBanner && (
-          <div className="mx-4 sm:mx-5 mt-4 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div className="mx-4 sm:mx-5 mt-4 text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-xl p-3 flex items-center justify-between gap-2">
             <span>{editBanner}</span>
             <button
               type="button"
               onClick={() => setEditBanner('')}
-              className="text-emerald-700 underline cursor-pointer"
+              className="text-emerald-700 dark:text-emerald-300 underline cursor-pointer"
             >
               ปิด
             </button>
@@ -537,7 +547,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         )}
 
         {/* Interactive Segmented Filter Controls */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-50/70 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+        <div className="px-4 sm:px-5 py-3 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto">
           {(
             [
               { id: 'all', label: 'ทั้งหมด' },
@@ -553,8 +563,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               onClick={() => setStatusFilter(tab.id)}
               className={`min-h-[40px] px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === tab.id
-                  ? 'bg-white text-slate-900 border border-slate-200 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               {tab.label}
@@ -565,20 +575,20 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         {loading ? (
           <div className="p-6 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-12 bg-slate-100 rounded-lg animate-pulse" />
+              <div key={i} className="h-12 bg-slate-100 dark:bg-slate-800 rounded-lg animate-pulse" />
             ))}
           </div>
         ) : filteredRequests.length === 0 ? (
           <div className="p-10 text-center space-y-3">
-            <p className="text-sm font-medium text-slate-800">ไม่พบรายการคำขอการลาที่ตรงตามเงื่อนไข</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-200">ไม่พบรายการคำขอการลาที่ตรงตามเงื่อนไข</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               คุณสามารถยื่นคำขอลาใหม่ หรือโหลดข้อมูลตัวอย่างของ สสอ.ดอนพุด เพื่อทดสอบระบบ
             </p>
             <div className="flex justify-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigateTab('apply')}
-                className="min-h-[44px] px-4 py-2 bg-teal-700 text-white text-sm font-medium rounded-xl hover:bg-teal-800 transition-colors"
+                className="min-h-[44px] px-4 py-2 bg-teal-700 dark:bg-teal-600 text-white text-sm font-medium rounded-xl hover:bg-teal-800 dark:hover:bg-teal-500 transition-colors cursor-pointer"
               >
                 ยื่นใบลาใหม่
               </button>
@@ -590,7 +600,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">บุคลากร / หน่วยงาน</th>
                     <th className="py-3 px-4">ประเภทการลา</th>
                     <th className="py-3 px-4">ช่วงวันที่ลา</th>
@@ -599,27 +609,27 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <th className="py-3 px-4 text-right">จัดการ / พิมพ์ PDF</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   {filteredRequests.map((req) => (
-                    <tr key={req.requestId} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={req.requestId} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="py-3 px-4">
-                        <p className="font-medium text-slate-900">{req.requesterName}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-medium text-slate-900 dark:text-slate-100">{req.requesterName}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {req.requesterPosition} · {req.department}
                         </p>
                       </td>
                       <td className="py-3 px-4">
-                        <p className="text-slate-800 font-medium">
+                        <p className="text-slate-800 dark:text-slate-200 font-medium">
                           {LEAVE_TYPE_LABELS[req.leaveType]}
                         </p>
                         {req.substituteName && (
-                          <p className="text-xs text-slate-500">แทน: {req.substituteName}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">แทน: {req.substituteName}</p>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-slate-700 tabular-nums">
+                      <td className="py-3 px-4 text-slate-700 dark:text-slate-300 tabular-nums">
                         {formatThaiDateShort(req.startDate)} – {formatThaiDateShort(req.endDate)}
                       </td>
-                      <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums">
+                      <td className="py-3 px-4 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                         {req.workingDays}
                       </td>
                       <td className="py-3 px-4">{renderStatusLabel(req.status)}</td>
@@ -628,7 +638,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => onInspectApproval(req)}
-                            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-100 rounded-lg whitespace-nowrap cursor-pointer"
+                            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap cursor-pointer"
                           >
                             รายละเอียด
                           </button>
@@ -636,7 +646,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditingRequest(req)}
-                              className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-100 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                              className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               <span>แก้ไข</span>
@@ -645,7 +655,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectRequestForPrint(req)}
-                            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             <span>พิมพ์ PDF</span>
@@ -659,22 +669,22 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </div>
 
             {/* Mobile Card List (Touch-First >= 44px targets) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
               {filteredRequests.map((req) => (
                 <div key={req.requestId} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">{req.requesterName}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{req.requesterName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {req.department} · {LEAVE_TYPE_LABELS[req.leaveType]}
                       </p>
                     </div>
-                    <span className="text-sm font-bold text-slate-900 tabular-nums shrink-0">
+                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
                       {req.workingDays} วัน
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-slate-600">
+                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                     <span className="tabular-nums">
                       {formatThaiDateShort(req.startDate)} – {formatThaiDateShort(req.endDate)}
                     </span>
@@ -685,7 +695,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onInspectApproval(req)}
-                      className="flex-1 min-h-[44px] px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-xl"
+                      className="flex-1 min-h-[44px] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
                     >
                       ดู/อนุมัติ
                     </button>
@@ -693,7 +703,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingRequest(req)}
-                        className="min-h-[44px] px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-xl inline-flex items-center justify-center gap-1"
+                        className="min-h-[44px] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>แก้ไข</span>
@@ -702,7 +712,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectRequestForPrint(req)}
-                      className="flex-1 min-h-[44px] px-3 py-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-center gap-1.5"
+                      className="flex-1 min-h-[44px] px-3 py-2 text-xs font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       <span>พิมพ์ PDF</span>

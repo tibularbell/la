@@ -1,16 +1,53 @@
 import {
+  DEFAULT_SYSTEM_SETTINGS,
   LEAVE_STATUS_LABELS,
   LEAVE_TYPE_LABELS,
+  MAX_LENGTHS,
 } from '../types/leave';
 import type {
   BackupLeaveBundle,
+  EmploymentType,
   LeaveRequest,
   LeaveRequestPrivateDetails,
+  LeaveStatus,
+  LeaveType,
   StaffPrivatePII,
   StaffPublicProfile,
+  StaffRole,
   SystemBackupArchive,
   SystemSettings,
 } from '../types/leave';
+
+export const VALID_FIRESTORE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const VALID_EMPLOYMENT_TYPES: EmploymentType[] = [
+  'ข้าราชการ',
+  'พนักงานราชการ',
+  'ลูกจ้างประจำ',
+  'พนักงานกระทรวงสาธารณสุข',
+  'ลูกจ้างชั่วคราว',
+];
+
+const VALID_ROLES: StaffRole[] = ['staff', 'verifier', 'supervisor', 'executive', 'admin'];
+
+const VALID_LEAVE_TYPES: LeaveType[] = [
+  'vacation',
+  'sick',
+  'personal',
+  'maternity',
+  'ordination',
+  'overseas',
+  'other',
+];
+
+const VALID_LEAVE_STATUSES: LeaveStatus[] = [
+  'pending_verifier',
+  'pending_supervisor',
+  'approved',
+  'rejected',
+  'cancelled',
+];
 
 export async function computeSha256Hex(text: string): Promise<string> {
   const bytes = new TextEncoder().encode(text);
@@ -154,6 +191,300 @@ export async function verifyBackupArchive(rawText: string): Promise<{
     validStructure: true,
     checksumValid,
     archive: obj as SystemBackupArchive,
+  };
+}
+
+export interface RestoreDryRunSummary {
+  hasSettings: boolean;
+  staffToCreate: number;
+  staffToUpdate: number;
+  staffSkipped: number;
+  staffPrivateValid: number;
+  staffToDeleteInReplace: number;
+  leavesToCreate: number;
+  leavesToUpdate: number;
+  leavesSkipped: number;
+  leavesToDeleteInReplace: number;
+}
+
+export function analyzeRestorePlan(params: {
+  archive: SystemBackupArchive;
+  existingStaffUids: Set<string>;
+  existingLeaveIds: Set<string>;
+  currentAdminUid: string;
+  restoreSettings: boolean;
+  restoreStaff: boolean;
+  restoreLeaves: boolean;
+  mode: 'merge' | 'replace';
+}): RestoreDryRunSummary {
+  const {
+    archive,
+    existingStaffUids,
+    existingLeaveIds,
+    currentAdminUid,
+    restoreSettings,
+    restoreStaff,
+    restoreLeaves,
+    mode,
+  } = params;
+
+  let staffToCreate = 0;
+  let staffToUpdate = 0;
+  let staffSkipped = 0;
+  let staffPrivateValid = 0;
+
+  const archiveStaffUids = new Set<string>();
+  const projectedStaffUids = new Set<string>(mode === 'merge' ? existingStaffUids : [currentAdminUid]);
+
+  if (restoreStaff) {
+    for (const s of archive.data.staffDirectory) {
+      if (!s || typeof s.uid !== 'string' || !VALID_FIRESTORE_ID_REGEX.test(s.uid)) {
+        staffSkipped += 1;
+        continue;
+      }
+      archiveStaffUids.add(s.uid);
+      projectedStaffUids.add(s.uid);
+      if (existingStaffUids.has(s.uid)) {
+        staffToUpdate += 1;
+      } else {
+        staffToCreate += 1;
+      }
+    }
+
+    for (const p of archive.data.staffPrivate) {
+      if (
+        p &&
+        typeof p.uid === 'string' &&
+        VALID_FIRESTORE_ID_REGEX.test(p.uid) &&
+        typeof p.email === 'string' &&
+        p.email.trim().length >= 3
+      ) {
+        staffPrivateValid += 1;
+      }
+    }
+  } else {
+    existingStaffUids.forEach((uid) => projectedStaffUids.add(uid));
+  }
+
+  let staffToDeleteInReplace = 0;
+  if (restoreStaff && mode === 'replace') {
+    existingStaffUids.forEach((uid) => {
+      if (uid !== currentAdminUid && !archiveStaffUids.has(uid)) {
+        staffToDeleteInReplace += 1;
+      }
+    });
+  }
+
+  let leavesToCreate = 0;
+  let leavesToUpdate = 0;
+  let leavesSkipped = 0;
+  const archiveLeaveIds = new Set<string>();
+
+  if (restoreLeaves) {
+    for (const bundle of archive.data.leaveRequests) {
+      const r = bundle?.request;
+      if (
+        !r ||
+        typeof r.requestId !== 'string' ||
+        !VALID_FIRESTORE_ID_REGEX.test(r.requestId) ||
+        typeof r.requesterUid !== 'string' ||
+        !projectedStaffUids.has(r.requesterUid) ||
+        typeof r.startDate !== 'string' ||
+        !ISO_DATE_REGEX.test(r.startDate) ||
+        typeof r.endDate !== 'string' ||
+        !ISO_DATE_REGEX.test(r.endDate)
+      ) {
+        leavesSkipped += 1;
+        continue;
+      }
+      archiveLeaveIds.add(r.requestId);
+      if (existingLeaveIds.has(r.requestId)) {
+        leavesToUpdate += 1;
+      } else {
+        leavesToCreate += 1;
+      }
+    }
+  }
+
+  let leavesToDeleteInReplace = 0;
+  if (restoreLeaves && mode === 'replace') {
+    existingLeaveIds.forEach((id) => {
+      if (!archiveLeaveIds.has(id)) {
+        leavesToDeleteInReplace += 1;
+      }
+    });
+  }
+
+  return {
+    hasSettings: Boolean(restoreSettings && archive.data.systemSettings),
+    staffToCreate,
+    staffToUpdate,
+    staffSkipped,
+    staffPrivateValid,
+    staffToDeleteInReplace,
+    leavesToCreate,
+    leavesToUpdate,
+    leavesSkipped,
+    leavesToDeleteInReplace,
+  };
+}
+
+function ensureMinLen(val: unknown, minLen: number, maxLen: number, fallback: string): string {
+  const cleaned = String(val ?? '').trim().slice(0, maxLen);
+  return cleaned.length >= minLen ? cleaned : fallback.slice(0, maxLen);
+}
+
+export function sanitizeSystemSettingsForRestore(
+  st: Omit<SystemSettings, 'updatedAt'>,
+  actorUid: string,
+  actorName: string
+) {
+  const cleanDepts = Array.isArray(st.departments)
+    ? st.departments
+        .map((d) => String(d ?? '').trim().slice(0, MAX_LENGTHS.department))
+        .filter((d) => d.length >= 2)
+        .slice(0, 30)
+    : [];
+
+  return {
+    settingId: 'general',
+    officeName: ensureMinLen(st.officeName, 2, MAX_LENGTHS.officeName, DEFAULT_SYSTEM_SETTINGS.officeName),
+    provinceName: ensureMinLen(st.provinceName, 2, MAX_LENGTHS.provinceName, DEFAULT_SYSTEM_SETTINGS.provinceName),
+    defaultDocumentPrefix: ensureMinLen(
+      st.defaultDocumentPrefix,
+      1,
+      MAX_LENGTHS.documentPrefix,
+      DEFAULT_SYSTEM_SETTINGS.defaultDocumentPrefix
+    ),
+    defaultAddressedTo: ensureMinLen(
+      st.defaultAddressedTo,
+      2,
+      MAX_LENGTHS.addressedTo,
+      DEFAULT_SYSTEM_SETTINGS.defaultAddressedTo
+    ),
+    defaultSupervisorTitle: ensureMinLen(
+      st.defaultSupervisorTitle,
+      2,
+      MAX_LENGTHS.addressedTo,
+      DEFAULT_SYSTEM_SETTINGS.defaultSupervisorTitle
+    ),
+    defaultAnnualVacationQuota: Math.min(30, Math.max(0, Number(st.defaultAnnualVacationQuota) || 10)),
+    activeFiscalYear: Math.min(2650, Math.max(2560, Math.round(Number(st.activeFiscalYear) || 2570))),
+    departments: cleanDepts.length > 0 ? cleanDepts : [...DEFAULT_SYSTEM_SETTINGS.departments],
+    autoNotifyOnSubmit: Boolean(st.autoNotifyOnSubmit),
+    updatedByUid: actorUid,
+    updatedByName: ensureMinLen(actorName, 1, MAX_LENGTHS.fullName, 'ผู้ดูแลระบบ'),
+  };
+}
+
+export function sanitizeStaffPublicForRestore(
+  s: Omit<StaffPublicProfile, 'createdAt' | 'updatedAt'>
+) {
+  return {
+    uid: s.uid,
+    fullName: ensureMinLen(s.fullName, 2, MAX_LENGTHS.fullName, 'บุคลากร'),
+    position: ensureMinLen(s.position, 2, MAX_LENGTHS.position, 'เจ้าหน้าที่'),
+    department: ensureMinLen(
+      s.department,
+      2,
+      MAX_LENGTHS.department,
+      DEFAULT_SYSTEM_SETTINGS.departments[0]
+    ),
+    employmentType: VALID_EMPLOYMENT_TYPES.includes(s.employmentType) ? s.employmentType : 'ข้าราชการ',
+    role: VALID_ROLES.includes(s.role) ? s.role : 'staff',
+    accumulatedVacationDays: Math.min(60, Math.max(0, Number(s.accumulatedVacationDays) || 0)),
+    annualVacationQuota: Math.min(30, Math.max(0, Number(s.annualVacationQuota) || 10)),
+    usedVacationDays: Math.min(90, Math.max(0, Number(s.usedVacationDays) || 0)),
+    usedSickDays: Math.min(365, Math.max(0, Number(s.usedSickDays) || 0)),
+    usedPersonalDays: Math.min(90, Math.max(0, Number(s.usedPersonalDays) || 0)),
+    usedOtherDays: Math.min(365, Math.max(0, Number(s.usedOtherDays) || 0)),
+    isActive: Boolean(s.isActive),
+  };
+}
+
+export function sanitizeStaffPrivateForRestore(p: Omit<StaffPrivatePII, 'updatedAt'>) {
+  return {
+    uid: p.uid,
+    email: String(p.email).trim().slice(0, 160),
+    phone: String(p.phone ?? '').slice(0, MAX_LENGTHS.phone),
+    contactAddress: String(p.contactAddress ?? '').slice(0, MAX_LENGTHS.contactAddress),
+    age: Math.min(90, Math.max(18, Math.round(Number(p.age) || 30))),
+    hireDate: String(p.hireDate ?? '').slice(0, 40),
+    telegramChatId: String(p.telegramChatId ?? '').slice(0, MAX_LENGTHS.telegramChatId),
+    ...(p.lineUserId ? { lineUserId: String(p.lineUserId).slice(0, 64) } : {}),
+  };
+}
+
+export function sanitizeLeaveRequestForRestore(r: BackupLeaveBundle['request']) {
+  const safeLeaveType = VALID_LEAVE_TYPES.includes(r.leaveType) ? r.leaveType : 'other';
+  const safeStatus = VALID_LEAVE_STATUSES.includes(r.status) ? r.status : 'pending_verifier';
+  const dept = ensureMinLen(
+    r.department,
+    2,
+    MAX_LENGTHS.department,
+    DEFAULT_SYSTEM_SETTINGS.departments[0]
+  );
+
+  return {
+    requestId: r.requestId,
+    documentNo: String(r.documentNo ?? '').slice(0, MAX_LENGTHS.documentNo),
+    requesterUid: r.requesterUid,
+    requesterName: ensureMinLen(r.requesterName, 2, MAX_LENGTHS.fullName, 'บุคลากร'),
+    requesterPosition: ensureMinLen(r.requesterPosition, 2, MAX_LENGTHS.position, 'เจ้าหน้าที่'),
+    department: dept,
+    leaveType: safeLeaveType,
+    startDate: r.startDate,
+    endDate: r.endDate >= r.startDate ? r.endDate : r.startDate,
+    workingDays: Math.min(180, Math.max(0.5, Number(r.workingDays) || 1)),
+    fiscalYear: Math.min(2650, Math.max(2560, Math.round(Number(r.fiscalYear) || 2570))),
+    priorUsedDays: Math.min(365, Math.max(0, Number(r.priorUsedDays) || 0)),
+    accumulatedDaysAtSubmit: Math.min(60, Math.max(0, Number(r.accumulatedDaysAtSubmit) || 0)),
+    annualQuotaAtSubmit: Math.min(30, Math.max(0, Number(r.annualQuotaAtSubmit) || 10)),
+    substituteUid: String(r.substituteUid ?? '').slice(0, 128),
+    substituteName: String(r.substituteName ?? '').slice(0, MAX_LENGTHS.fullName),
+    status: safeStatus,
+    verifierUid: String(r.verifierUid ?? '').slice(0, 128),
+    verifierName: String(r.verifierName ?? '').slice(0, MAX_LENGTHS.fullName),
+    verifierPosition: String(r.verifierPosition ?? '').slice(0, MAX_LENGTHS.position),
+    verifiedAt: String(r.verifiedAt ?? '').slice(0, 40),
+    supervisorUid: String(r.supervisorUid ?? '').slice(0, 128),
+    supervisorName: String(r.supervisorName ?? '').slice(0, MAX_LENGTHS.fullName),
+    supervisorPosition: String(r.supervisorPosition ?? '').slice(0, MAX_LENGTHS.position),
+    supervisorComment: String(r.supervisorComment ?? '').slice(0, MAX_LENGTHS.supervisorComment),
+    decisionAt: String(r.decisionAt ?? '').slice(0, 40),
+    telegramNotifiedAt: String(r.telegramNotifiedAt ?? '').slice(0, 40),
+    ...(r.lineNotifiedAt ? { lineNotifiedAt: String(r.lineNotifiedAt).slice(0, 40) } : {}),
+  };
+}
+
+export function sanitizeLeavePrivateForRestore(
+  p: Omit<LeaveRequestPrivateDetails, 'updatedAt'>,
+  fallbackRequesterUid: string,
+  fallbackDept: string
+) {
+  return {
+    requesterUid: fallbackRequesterUid,
+    writtenAt: ensureMinLen(p.writtenAt, 1, MAX_LENGTHS.writtenAt, fallbackDept || 'สสอ.ดอนพุด'),
+    addressedTo: ensureMinLen(
+      p.addressedTo,
+      1,
+      MAX_LENGTHS.addressedTo,
+      DEFAULT_SYSTEM_SETTINGS.defaultAddressedTo
+    ),
+    reason: String(p.reason ?? '').slice(0, MAX_LENGTHS.reason),
+    contactAddress: String(p.contactAddress ?? '').slice(0, MAX_LENGTHS.contactAddress),
+    contactPhone: String(p.contactPhone ?? '').slice(0, MAX_LENGTHS.phone),
+    overseasCountry: String(p.overseasCountry ?? '').slice(0, MAX_LENGTHS.overseasCountry),
+    overseasPurpose: String(p.overseasPurpose ?? '').slice(0, MAX_LENGTHS.overseasPurpose),
+    holidayDays: Math.min(180, Math.max(0, Number(p.holidayDays) || 0)),
+    holidayRange: String(p.holidayRange ?? '').slice(0, 100),
+    personalDays: Math.min(180, Math.max(0, Number(p.personalDays) || 0)),
+    personalRange: String(p.personalRange ?? '').slice(0, 100),
+    vacationDays: Math.min(180, Math.max(0, Number(p.vacationDays) || 0)),
+    vacationRange: String(p.vacationRange ?? '').slice(0, 100),
+    otherDays: Math.min(180, Math.max(0, Number(p.otherDays) || 0)),
+    otherLabel: String(p.otherLabel ?? '').slice(0, 120),
+    otherRange: String(p.otherRange ?? '').slice(0, 100),
   };
 }
 

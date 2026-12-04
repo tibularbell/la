@@ -351,17 +351,17 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left/Top: AI Smart Leave Assistant */}
-      <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+      <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               AI ผู้ช่วยกรอกใบลาและแนะนำระเบียบ
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               พิมพ์ข้อความเป็นภาษาพูดปกติ AI จะช่วยกรอกแบบฟอร์มและตรวจสอบสิทธิให้ทันที
             </p>
           </div>
-          <Sparkles className="w-5 h-5 text-teal-700 shrink-0" />
+          <Sparkles className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -377,7 +377,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                 setAiPrompt(chip);
                 void handleAskAi(chip);
               }}
-              className="min-h-[36px] px-3 py-1.5 text-xs text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-left transition-colors cursor-pointer"
+              className="min-h-[36px] px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-left transition-colors cursor-pointer"
             >
               {chip}
             </button>
@@ -390,13 +390,13 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
             value={aiPrompt}
             onChange={(e) => setAiPrompt(e.target.value)}
             placeholder="พิมพ์บอก AI เช่น ขอลาป่วยพรุ่งนี้ 1 วัน เนื่องจากมีไข้ ติดต่อเบอร์ 081-xxx-xxxx..."
-            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+            className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
           />
           <button
             type="button"
             onClick={() => void handleAskAi()}
             disabled={aiBusy || !aiPrompt.trim()}
-            className="w-full min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Sparkles className="w-4 h-4 shrink-0" />
             <span>{aiBusy ? 'AI กำลังวิเคราะห์...' : 'ให้ AI ช่วยกรอกใบลา / ถามระเบียบ'}</span>
@@ -404,20 +404,20 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
         </div>
 
         {aiErr && (
-          <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+          <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl p-3">
             {aiErr}
           </div>
         )}
 
         {aiResponse && (
-          <div className="border border-teal-200 bg-teal-50/50 rounded-xl p-4 space-y-2.5">
-            <div className="flex items-center gap-2 text-teal-800 text-xs font-semibold">
+          <div className="border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/40 rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center gap-2 text-teal-800 dark:text-teal-300 text-xs font-semibold">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{aiResponse.shouldFillForm ? 'กรอกแบบฟอร์มให้อัตโนมัติแล้ว' : 'คำแนะนำจาก AI'}</span>
             </div>
-            <p className="text-sm text-slate-800 leading-relaxed">{aiResponse.assistantReply}</p>
+            <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">{aiResponse.assistantReply}</p>
             {aiResponse.policyNotes?.length > 0 && (
-              <ul className="text-xs text-slate-600 space-y-1 list-disc pl-4">
+              <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1 list-disc pl-4">
                 {aiResponse.policyNotes.map((note, idx) => (
                   <li key={idx}>{note}</li>
                 ))}
@@ -427,26 +427,26 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
         )}
 
         {/* Live Entitlement Summary */}
-        <div className="border-t border-slate-100 pt-4 space-y-2">
-          <p className="text-xs font-medium text-slate-500">สรุปสิทธิวันลาพักผ่อนของคุณ</p>
+        <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">สรุปสิทธิวันลาพักผ่อนของคุณ</p>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="border border-slate-200 rounded-lg p-2.5">
-              <p className="text-[11px] text-slate-500">สะสม+ปีนี้</p>
-              <p className="text-base font-bold text-slate-900 tabular-nums">
+            <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-2.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">สะสม+ปีนี้</p>
+              <p className="text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {totalAvailableVacation}
               </p>
             </div>
-            <div className="border border-slate-200 rounded-lg p-2.5">
-              <p className="text-[11px] text-slate-500">ใช้ไปแล้ว</p>
-              <p className="text-base font-bold text-slate-900 tabular-nums">
+            <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-2.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">ใช้ไปแล้ว</p>
+              <p className="text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {currentStaff.usedVacationDays}
               </p>
             </div>
-            <div className="border border-slate-200 rounded-lg p-2.5">
-              <p className="text-[11px] text-slate-500">หลังลาครั้งนี้</p>
+            <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-2.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">หลังลาครั้งนี้</p>
               <p
                 className={`text-base font-bold tabular-nums ${
-                  remainingVacationAfter < 0 ? 'text-rose-700' : 'text-teal-700'
+                  remainingVacationAfter < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
                 {remainingVacationAfter}
@@ -459,21 +459,21 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
       {/* Right: Official Leave Application Form */}
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5"
+        className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5"
       >
-        <div className="border-b border-slate-100 pb-4">
-          <p className="text-xs font-medium text-teal-700">แบบฟอร์มราชการออนไลน์</p>
-          <h2 className="text-lg font-semibold text-slate-900 mt-0.5">
+        <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+          <p className="text-xs font-medium text-teal-700 dark:text-teal-400">แบบฟอร์มราชการออนไลน์</p>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
             ยื่นคำขออนุญาตการลา ({currentStaff.fullName})
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {currentStaff.position} · {currentStaff.department}
           </p>
         </div>
 
         {/* Leave Type Buttons */}
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-slate-700">ประเภทการลา</label>
+          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">ประเภทการลา</label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {LEAVE_OPTIONS.map((opt) => (
               <button
@@ -482,8 +482,8 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                 onClick={() => setLeaveType(opt.value)}
                 className={`min-h-[44px] px-3 py-2 text-left rounded-xl border transition-colors cursor-pointer ${
                   leaveType === opt.value
-                    ? 'bg-teal-700 text-white border-teal-700'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-teal-700 dark:bg-teal-600 text-white border-teal-700 dark:border-teal-600'
+                    : 'bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
                 <span className="block text-xs font-semibold">{opt.label}</span>
@@ -494,31 +494,31 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">เขียนที่</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">เขียนที่</label>
             <input
               type="text"
               required
               maxLength={MAX_LENGTHS.writtenAt}
               value={writtenAt}
               onChange={(e) => setWrittenAt(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">เรียน</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">เรียน</label>
             <input
               type="text"
               required
               maxLength={MAX_LENGTHS.addressedTo}
               value={addressedTo}
               onChange={(e) => setAddressedTo(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">ตั้งแต่วันที่</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">ตั้งแต่วันที่</label>
             <input
               type="date"
               required
@@ -527,26 +527,26 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                 setStartDate(e.target.value);
                 if (e.target.value > endDate) setEndDate(e.target.value);
               }}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
             />
-            <p className="text-[11px] text-slate-500 mt-1">{formatThaiDateFull(startDate)}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{formatThaiDateFull(startDate)}</p>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">ถึงวันที่</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">ถึงวันที่</label>
             <input
               type="date"
               required
               min={startDate}
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
             />
-            <p className="text-[11px] text-slate-500 mt-1">{formatThaiDateFull(endDate)}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{formatThaiDateFull(endDate)}</p>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               จำนวนวันทำการ (ระบบคำนวณอัตโนมัติ: {autoWorkingDays} วัน)
             </label>
             <input
@@ -556,18 +556,18 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
               max="180"
               value={manualDays === '' ? autoWorkingDays : manualDays}
               onChange={(e) => setManualDays(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               ผู้ปฏิบัติงานแทนระหว่างลา
             </label>
             <select
               value={substituteUid}
               onChange={(e) => setSubstituteUid(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
             >
               <option value="">-- เลือกผู้รับมอบหมายงาน --</option>
               {colleagues.map((col) => (
@@ -581,13 +581,13 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
         {/* Conditional Overseas Travel Memorandum Fields */}
         {leaveType === 'overseas' && (
-          <div className="border border-slate-200 rounded-xl p-4 space-y-4 bg-slate-50/60">
-            <p className="text-xs font-semibold text-slate-900">
+          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4 bg-slate-50/60 dark:bg-slate-950/60">
+            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
               รายละเอียดบันทึกข้อความขออนุญาตไปต่างประเทศ (เรียน ผู้ว่าราชการจังหวัดสระบุรี)
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ประเทศปลายทาง
                 </label>
                 <input
@@ -597,11 +597,11 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   value={overseasCountry}
                   onChange={(e) => setOverseasCountry(e.target.value)}
                   placeholder="เช่น ประเทศญี่ปุ่น"
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">เพื่อ</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เพื่อ</label>
                 <input
                   type="text"
                   required
@@ -609,11 +609,11 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   value={overseasPurpose}
                   onChange={(e) => setOverseasPurpose(e.target.value)}
                   placeholder="เช่น ทัศนศึกษา / พักผ่อน"
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   เดินทางในวันหยุดราชการ (จำนวนวัน)
                 </label>
                 <input
@@ -621,11 +621,11 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   min={0}
                   value={holidayDays}
                   onChange={(e) => setHolidayDays(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ช่วงวันที่วันหยุดราชการ
                 </label>
                 <input
@@ -633,11 +633,11 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   value={holidayRange}
                   onChange={(e) => setHolidayRange(e.target.value)}
                   placeholder="เช่น 9 - 10 ก.พ. 2569"
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ลากิจส่วนตัว (จำนวนวัน)
                 </label>
                 <input
@@ -645,22 +645,22 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   min={0}
                   value={personalDays}
                   onChange={(e) => setPersonalDays(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ช่วงวันที่ลากิจส่วนตัว
                 </label>
                 <input
                   type="text"
                   value={personalRange}
                   onChange={(e) => setPersonalRange(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ลาพักผ่อน (จำนวนวัน)
                 </label>
                 <input
@@ -668,49 +668,49 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   min={0}
                   value={vacationDays}
                   onChange={(e) => setVacationDays(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ช่วงวันที่ลาพักผ่อน
                 </label>
                 <input
                   type="text"
                   value={vacationRange}
                   onChange={(e) => setVacationRange(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   อื่นๆ ระบุ (ถ้ามี)
                 </label>
                 <input
                   type="text"
                   value={otherLabel}
                   onChange={(e) => setOtherLabel(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">วันอื่นๆ</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">วันอื่นๆ</label>
                   <input
                     type="number"
                     min={0}
                     value={otherDays}
                     onChange={(e) => setOtherDays(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl tabular-nums"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">ช่วงวันที่</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ช่วงวันที่</label>
                   <input
                     type="text"
                     value={otherRange}
                     onChange={(e) => setOtherRange(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                   />
                 </div>
               </div>
@@ -720,7 +720,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               เหตุผลการลา / หมายเหตุเพิ่มเติม
             </label>
             <textarea
@@ -729,13 +729,13 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="ระบุรายละเอียดหรือเหตุผลการลา"
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ (จัดเก็บแยกปลอดภัย)
               </label>
               <input
@@ -744,12 +744,12 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                 value={contactAddress}
                 onChange={(e) => setContactAddress(e.target.value)}
                 placeholder="ที่อยู่ระหว่างลา"
-                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 หมายเลขโทรศัพท์ที่ติดต่อได้ (จัดเก็บแยกปลอดภัย)
               </label>
               <input
@@ -758,14 +758,14 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="08x-xxx-xxxx"
-                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
               />
             </div>
           </div>
         </div>
 
         {submitErr && (
-          <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+          <div className="flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl p-3">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{submitErr}</span>
           </div>
@@ -774,7 +774,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
         <button
           type="submit"
           disabled={submitting}
-          className="w-full min-h-[48px] px-5 py-3 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full min-h-[48px] px-5 py-3 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <Send className="w-4 h-4 shrink-0" />
           <span>
@@ -784,8 +784,8 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
           </span>
         </button>
 
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <CalendarCheck className="w-4 h-4 text-teal-700 shrink-0" />
+        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <CalendarCheck className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
           <span>หลังส่งคำขอ สามารถกดส่งแจ้งเตือนเข้า Telegram และพิมพ์ใบลา PDF ได้ทันที</span>
         </div>
       </form>

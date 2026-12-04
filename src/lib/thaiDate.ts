@@ -87,6 +87,15 @@ export function formatThaiDateShort(iso: string): string {
   return `${d} ${m} ${y}`;
 }
 
+export function formatThaiDateFullThai(iso: string): string {
+  const dt = parseIsoDate(iso);
+  if (!dt) return toThaiNumerals(iso || '-');
+  const d = toThaiNumerals(dt.getDate());
+  const m = THAI_MONTHS_FULL[dt.getMonth()];
+  const y = toThaiNumerals(dt.getFullYear() + 543);
+  return `${d} ${m} ${y}`;
+}
+
 export function getThaiDateParts(iso: string): { day: string; month: string; year: string } {
   const dt = parseIsoDate(iso);
   if (!dt) return { day: '', month: '', year: '' };
@@ -94,6 +103,15 @@ export function getThaiDateParts(iso: string): { day: string; month: string; yea
     day: String(dt.getDate()),
     month: THAI_MONTHS_FULL[dt.getMonth()],
     year: String(dt.getFullYear() + 543),
+  };
+}
+
+export function getThaiDatePartsThai(iso: string): { day: string; month: string; year: string } {
+  const parts = getThaiDateParts(iso);
+  return {
+    day: toThaiNumerals(parts.day),
+    month: parts.month,
+    year: toThaiNumerals(parts.year),
   };
 }
 

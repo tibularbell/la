@@ -17,9 +17,6 @@ import {
   ShieldCheck,
   Settings,
   DatabaseBackup,
-  Download,
-  Upload,
-  FileSpreadsheet,
   Pencil,
   Trash2,
   UserPlus,
@@ -27,17 +24,10 @@ import {
   X,
   CheckCircle2,
   AlertTriangle,
-  History,
   Search,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import {
-  buildBackupArchive,
-  downloadTextFile,
-  generateLeaveRequestsCsv,
-  generateStaffCsv,
-  verifyBackupArchive,
-} from '../lib/backupUtils';
+import { JsonBackupRestorePanel } from './JsonBackupRestorePanel';
 import { formatThaiDateShort } from '../lib/thaiDate';
 import {
   DEFAULT_SYSTEM_SETTINGS,
@@ -56,7 +46,6 @@ import type {
   StaffPrivatePII,
   StaffPublicProfile,
   StaffRole,
-  SystemBackupArchive,
   SystemSettings,
 } from '../types/leave';
 
@@ -219,21 +208,8 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
   const [savingLeaveModal, setSavingLeaveModal] = useState(false);
   const [confirmDeleteLeaveId, setConfirmDeleteLeaveId] = useState<string | null>(null);
 
-  // Backup & Restore state
+  // Backup & Restore audit logs
   const [backupLogs, setBackupLogs] = useState<BackupLog[]>([]);
-  const [backingUp, setBackingUp] = useState(false);
-  const [restorePreview, setRestorePreview] = useState<{
-    filename: string;
-    validStructure: boolean;
-    checksumValid: boolean;
-    archive: SystemBackupArchive | null;
-    error?: string;
-  } | null>(null);
-  const [restoreSettings, setRestoreSettings] = useState(true);
-  const [restoreStaff, setRestoreStaff] = useState(true);
-  const [restoreLeaves, setRestoreLeaves] = useState(true);
-  const [restoreConfirmed, setRestoreConfirmed] = useState(false);
-  const [restoring, setRestoring] = useState(false);
 
   // Subscribe to admins (bootstrap admin only) & backup_logs
   useEffect(() => {
@@ -318,10 +294,10 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
 
   if (!isAdmin) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-2">
-        <ShieldAlert className="w-8 h-8 text-rose-600 mx-auto" />
-        <h2 className="text-base font-semibold text-slate-900">เฉพาะผู้ดูแลระบบเท่านั้น</h2>
-        <p className="text-sm text-slate-500">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-2">
+        <ShieldAlert className="w-8 h-8 text-rose-600 dark:text-rose-400 mx-auto" />
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">เฉพาะผู้ดูแลระบบเท่านั้น</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           บัญชีของคุณไม่มีสิทธิ์เข้าถึงส่วนตั้งค่าระบบและการสำรองข้อมูล
         </p>
       </div>
@@ -727,415 +703,26 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
     }
   };
 
-  // --- Handlers: Backup & Restore ---
-  const logBackupAction = async (params: {
-    actionType: BackupLog['actionType'];
-    staffCount: number;
-    leaveRequestCount: number;
-    settingsIncluded: boolean;
-    checksumSha256: string;
-    note: string;
-  }) => {
-    const backupId = `bk_${Date.now()}`;
-    await setDoc(doc(db, 'backup_logs', backupId), {
-      backupId,
-      actionType: params.actionType,
-      createdByUid: currentStaff.uid,
-      createdByName: currentStaff.fullName.slice(0, MAX_LENGTHS.fullName),
-      staffCount: Math.max(0, Math.round(params.staffCount)),
-      leaveRequestCount: Math.max(0, Math.round(params.leaveRequestCount)),
-      settingsIncluded: params.settingsIncluded,
-      checksumSha256: params.checksumSha256.slice(0, 128),
-      note: params.note.slice(0, 400),
-      createdAt: serverTimestamp(),
-    });
-  };
-
-  const handleExportFullJson = async () => {
-    setBackingUp(true);
-    setStatusBanner(null);
-    try {
-      const staffPrivateDocs: StaffPrivatePII[] = [];
-      for (const s of staffList) {
-        try {
-          const snap = await getDoc(doc(db, 'staff_private', s.uid));
-          if (snap.exists()) staffPrivateDocs.push(snap.data() as StaffPrivatePII);
-        } catch {
-          // Skip missing PII doc
-        }
-      }
-
-      const leaveBundles: Array<{
-        request: LeaveRequest;
-        privateDetails: LeaveRequestPrivateDetails | null;
-      }> = [];
-      for (const req of leaveRequests) {
-        let priv: LeaveRequestPrivateDetails | null = null;
-        try {
-          const snap = await getDoc(doc(db, 'leave_requests', req.requestId, 'private', 'details'));
-          if (snap.exists()) priv = snap.data() as LeaveRequestPrivateDetails;
-        } catch {
-          // Skip missing private details
-        }
-        leaveBundles.push({ request: req, privateDetails: priv });
-      }
-
-      const archive = await buildBackupArchive({
-        exportedBy: {
-          uid: currentStaff.uid,
-          name: currentStaff.fullName,
-          email: userEmail,
-        },
-        systemSettings,
-        staffDirectory: staffList,
-        staffPrivate: staffPrivateDocs,
-        leaveBundles,
-      });
-
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      downloadTextFile(
-        `donphut-leave-backup-${stamp}.json`,
-        JSON.stringify(archive, null, 2),
-        'application/json;charset=utf-8'
-      );
-
-      await logBackupAction({
-        actionType: 'export_json',
-        staffCount: archive.counts.staffDirectory,
-        leaveRequestCount: archive.counts.leaveRequests,
-        settingsIncluded: archive.counts.systemSettings > 0,
-        checksumSha256: archive.checksumSha256,
-        note: `สำรองข้อมูลเต็มรูปแบบ JSON (บุคลากร ${archive.counts.staffDirectory} คน, ใบลา ${archive.counts.leaveRequests} รายการ)`,
-      });
-
-      setStatusBanner({
-        type: 'ok',
-        text: `ส่งออกไฟล์สำรองข้อมูลเรียบร้อยแล้ว (SHA-256: ${archive.checksumSha256.slice(0, 12)}...)`,
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'backup_logs');
-    } finally {
-      setBackingUp(false);
-    }
-  };
-
-  const handleExportCsv = async (target: 'staff' | 'leaves') => {
-    setBackingUp(true);
-    setStatusBanner(null);
-    const stamp = new Date().toISOString().slice(0, 10);
-    try {
-      if (target === 'staff') {
-        const csv = generateStaffCsv(staffList);
-        downloadTextFile(`donphut-staff-summary-${stamp}.csv`, csv, 'text/csv;charset=utf-8');
-        await logBackupAction({
-          actionType: 'export_csv',
-          staffCount: staffList.length,
-          leaveRequestCount: 0,
-          settingsIncluded: false,
-          checksumSha256: `csv_staff_${Date.now()}`,
-          note: `ส่งออกรายงานวันลาบุคลากร CSV (${staffList.length} คน)`,
-        });
-      } else {
-        const csv = generateLeaveRequestsCsv(leaveRequests);
-        downloadTextFile(`donphut-leave-requests-${stamp}.csv`, csv, 'text/csv;charset=utf-8');
-        await logBackupAction({
-          actionType: 'export_csv',
-          staffCount: 0,
-          leaveRequestCount: leaveRequests.length,
-          settingsIncluded: false,
-          checksumSha256: `csv_leaves_${Date.now()}`,
-          note: `ส่งออกทะเบียนคำขอการลา CSV (${leaveRequests.length} รายการ)`,
-        });
-      }
-      setStatusBanner({ type: 'ok', text: 'ส่งออกไฟล์รายงาน CSV (รองรับภาษาไทยใน Excel) เรียบร้อยแล้ว' });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'backup_logs');
-    } finally {
-      setBackingUp(false);
-    }
-  };
-
-  const handleSelectRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setRestoreConfirmed(false);
-    const text = await file.text();
-    const verified = await verifyBackupArchive(text);
-    setRestorePreview({
-      filename: file.name,
-      ...verified,
-    });
-    e.target.value = '';
-  };
-
-  const handleExecuteRestore = async () => {
-    if (!restorePreview?.validStructure || !restorePreview.archive || !restoreConfirmed) return;
-    const archive = restorePreview.archive;
-
-    setRestoring(true);
-    setStatusBanner(null);
-
-    try {
-      // Collect operations into chunks of <= 150 writes to respect Firestore 500-op batch limit
-      type BatchOp = (batch: ReturnType<typeof writeBatch>) => void;
-      const ops: BatchOp[] = [];
-
-      if (restoreSettings && archive.data.systemSettings) {
-        const st = archive.data.systemSettings;
-        ops.push((batch) => {
-          batch.set(doc(db, 'system_settings', 'general'), {
-            settingId: 'general',
-            officeName: (st.officeName || DEFAULT_SYSTEM_SETTINGS.officeName).slice(0, MAX_LENGTHS.officeName),
-            provinceName: (st.provinceName || DEFAULT_SYSTEM_SETTINGS.provinceName).slice(0, MAX_LENGTHS.provinceName),
-            defaultDocumentPrefix: (st.defaultDocumentPrefix || DEFAULT_SYSTEM_SETTINGS.defaultDocumentPrefix).slice(0, MAX_LENGTHS.documentPrefix),
-            defaultAddressedTo: (st.defaultAddressedTo || DEFAULT_SYSTEM_SETTINGS.defaultAddressedTo).slice(0, MAX_LENGTHS.addressedTo),
-            defaultSupervisorTitle: (st.defaultSupervisorTitle || DEFAULT_SYSTEM_SETTINGS.defaultSupervisorTitle).slice(0, MAX_LENGTHS.addressedTo),
-            defaultAnnualVacationQuota: Math.min(30, Math.max(0, Number(st.defaultAnnualVacationQuota) || 10)),
-            activeFiscalYear: Math.min(2650, Math.max(2560, Math.round(Number(st.activeFiscalYear) || 2570))),
-            departments:
-              Array.isArray(st.departments) && st.departments.length > 0
-                ? st.departments.slice(0, 30)
-                : [...DEFAULT_SYSTEM_SETTINGS.departments],
-            autoNotifyOnSubmit: Boolean(st.autoNotifyOnSubmit),
-            updatedByUid: currentStaff.uid,
-            updatedByName: currentStaff.fullName.slice(0, MAX_LENGTHS.fullName),
-            updatedAt: serverTimestamp(),
-          });
-        });
-      }
-
-      const existingStaffUids = new Set(staffList.map((s) => s.uid));
-      const restoredStaffUids = new Set<string>(existingStaffUids);
-
-      if (restoreStaff) {
-        for (const s of archive.data.staffDirectory) {
-          if (!VALID_ID_REGEX.test(s.uid)) continue;
-          restoredStaffUids.add(s.uid);
-          const payload = {
-            uid: s.uid,
-            fullName: String(s.fullName || 'บุคลากร').slice(0, MAX_LENGTHS.fullName),
-            position: String(s.position || 'เจ้าหน้าที่').slice(0, MAX_LENGTHS.position),
-            department: String(s.department || DEFAULT_SYSTEM_SETTINGS.departments[0]).slice(0, MAX_LENGTHS.department),
-            employmentType: EMPLOYMENT_TYPES.includes(s.employmentType) ? s.employmentType : 'ข้าราชการ',
-            role: ['staff', 'verifier', 'supervisor', 'executive', 'admin'].includes(s.role)
-              ? s.role
-              : 'staff',
-            accumulatedVacationDays: Math.min(60, Math.max(0, Number(s.accumulatedVacationDays) || 0)),
-            annualVacationQuota: Math.min(30, Math.max(0, Number(s.annualVacationQuota) || 10)),
-            usedVacationDays: Math.min(90, Math.max(0, Number(s.usedVacationDays) || 0)),
-            usedSickDays: Math.min(365, Math.max(0, Number(s.usedSickDays) || 0)),
-            usedPersonalDays: Math.min(90, Math.max(0, Number(s.usedPersonalDays) || 0)),
-            usedOtherDays: Math.min(365, Math.max(0, Number(s.usedOtherDays) || 0)),
-            isActive: Boolean(s.isActive),
-            updatedAt: serverTimestamp(),
-          };
-          if (existingStaffUids.has(s.uid)) {
-            ops.push((batch) => batch.update(doc(db, 'staff_directory', s.uid), payload));
-          } else {
-            ops.push((batch) =>
-              batch.set(doc(db, 'staff_directory', s.uid), {
-                ...payload,
-                createdAt: serverTimestamp(),
-              })
-            );
-          }
-        }
-
-        for (const p of archive.data.staffPrivate) {
-          if (!VALID_ID_REGEX.test(p.uid) || !p.email || p.email.length < 3) continue;
-          ops.push((batch) =>
-            batch.set(doc(db, 'staff_private', p.uid), {
-              uid: p.uid,
-              email: String(p.email).slice(0, 160),
-              phone: String(p.phone ?? '').slice(0, MAX_LENGTHS.phone),
-              contactAddress: String(p.contactAddress ?? '').slice(0, MAX_LENGTHS.contactAddress),
-              age: Math.min(90, Math.max(18, Math.round(Number(p.age) || 30))),
-              hireDate: String(p.hireDate ?? '').slice(0, 40),
-              telegramChatId: String(p.telegramChatId ?? '').slice(0, MAX_LENGTHS.telegramChatId),
-              updatedAt: serverTimestamp(),
-            })
-          );
-        }
-      }
-
-      // Commit phase 1 (settings & staff) before leave requests so parent staff_directory exists() passes
-      for (let i = 0; i < ops.length; i += 150) {
-        const batch = writeBatch(db);
-        ops.slice(i, i + 150).forEach((fn) => fn(batch));
-        await batch.commit();
-      }
-
-      const leaveOps: BatchOp[] = [];
-      const existingLeaveIds = new Set(leaveRequests.map((r) => r.requestId));
-
-      if (restoreLeaves) {
-        const validLeaveTypes: LeaveType[] = [
-          'vacation',
-          'sick',
-          'personal',
-          'maternity',
-          'ordination',
-          'overseas',
-          'other',
-        ];
-        const validStatuses: LeaveStatus[] = [
-          'pending_verifier',
-          'pending_supervisor',
-          'approved',
-          'rejected',
-          'cancelled',
-        ];
-        const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
-
-        archive.data.leaveRequests.forEach((bundle, idx) => {
-          const r = bundle.request;
-          if (
-            !VALID_ID_REGEX.test(r.requestId) ||
-            !restoredStaffUids.has(r.requesterUid) ||
-            !isoDateRe.test(r.startDate) ||
-            !isoDateRe.test(r.endDate)
-          ) {
-            return;
-          }
-          const safeLeaveType = validLeaveTypes.includes(r.leaveType) ? r.leaveType : 'other';
-          const safeStatus = validStatuses.includes(r.status) ? r.status : 'pending_verifier';
-          const reqPayload = {
-            requestId: r.requestId,
-            documentNo: String(r.documentNo ?? '').slice(0, MAX_LENGTHS.documentNo),
-            requesterUid: r.requesterUid,
-            requesterName: String(r.requesterName || 'บุคลากร').slice(0, MAX_LENGTHS.fullName),
-            requesterPosition: String(r.requesterPosition || 'เจ้าหน้าที่').slice(0, MAX_LENGTHS.position),
-            department: String(r.department || DEFAULT_SYSTEM_SETTINGS.departments[0]).slice(
-              0,
-              MAX_LENGTHS.department
-            ),
-            leaveType: safeLeaveType,
-            startDate: r.startDate,
-            endDate: r.endDate >= r.startDate ? r.endDate : r.startDate,
-            workingDays: Math.min(180, Math.max(0.5, Number(r.workingDays) || 1)),
-            fiscalYear: Math.min(2650, Math.max(2560, Math.round(Number(r.fiscalYear) || 2570))),
-            priorUsedDays: Math.min(365, Math.max(0, Number(r.priorUsedDays) || 0)),
-            accumulatedDaysAtSubmit: Math.min(60, Math.max(0, Number(r.accumulatedDaysAtSubmit) || 0)),
-            annualQuotaAtSubmit: Math.min(30, Math.max(0, Number(r.annualQuotaAtSubmit) || 10)),
-            substituteUid: String(r.substituteUid ?? '').slice(0, 128),
-            substituteName: String(r.substituteName ?? '').slice(0, MAX_LENGTHS.fullName),
-            status: safeStatus,
-            verifierUid: String(r.verifierUid ?? '').slice(0, 128),
-            verifierName: String(r.verifierName ?? '').slice(0, MAX_LENGTHS.fullName),
-            verifierPosition: String(r.verifierPosition ?? '').slice(0, MAX_LENGTHS.position),
-            verifiedAt: String(r.verifiedAt ?? '').slice(0, 40),
-            supervisorUid: String(r.supervisorUid ?? '').slice(0, 128),
-            supervisorName: String(r.supervisorName ?? '').slice(0, MAX_LENGTHS.fullName),
-            supervisorPosition: String(r.supervisorPosition ?? '').slice(0, MAX_LENGTHS.position),
-            supervisorComment: String(r.supervisorComment ?? '').slice(0, MAX_LENGTHS.supervisorComment),
-            decisionAt: String(r.decisionAt ?? '').slice(0, 40),
-            telegramNotifiedAt: String(r.telegramNotifiedAt ?? '').slice(0, 40),
-            updatedAt: serverTimestamp(),
-          };
-
-          if (existingLeaveIds.has(r.requestId)) {
-            leaveOps.push((batch) => batch.update(doc(db, 'leave_requests', r.requestId), reqPayload));
-          } else {
-            leaveOps.push((batch) =>
-              batch.set(doc(db, 'leave_requests', r.requestId), {
-                ...reqPayload,
-                createdAt: serverTimestamp(),
-              })
-            );
-          }
-
-          if (bundle.privateDetails) {
-            const p = bundle.privateDetails;
-            leaveOps.push((batch) =>
-              batch.set(doc(db, 'leave_requests', r.requestId, 'private', 'details'), {
-                requesterUid: r.requesterUid,
-                writtenAt: String(p.writtenAt || r.department).slice(0, MAX_LENGTHS.writtenAt),
-                addressedTo: String(p.addressedTo || 'สาธารณสุขอำเภอดอนพุด').slice(
-                  0,
-                  MAX_LENGTHS.addressedTo
-                ),
-                reason: String(p.reason ?? '').slice(0, MAX_LENGTHS.reason),
-                contactAddress: String(p.contactAddress ?? '').slice(0, MAX_LENGTHS.contactAddress),
-                contactPhone: String(p.contactPhone ?? '').slice(0, MAX_LENGTHS.phone),
-                overseasCountry: String(p.overseasCountry ?? '').slice(0, MAX_LENGTHS.overseasCountry),
-                overseasPurpose: String(p.overseasPurpose ?? '').slice(0, MAX_LENGTHS.overseasPurpose),
-                holidayDays: Math.min(180, Math.max(0, Number(p.holidayDays) || 0)),
-                holidayRange: String(p.holidayRange ?? '').slice(0, 100),
-                personalDays: Math.min(180, Math.max(0, Number(p.personalDays) || 0)),
-                personalRange: String(p.personalRange ?? '').slice(0, 100),
-                vacationDays: Math.min(180, Math.max(0, Number(p.vacationDays) || 0)),
-                vacationRange: String(p.vacationRange ?? '').slice(0, 100),
-                otherDays: Math.min(180, Math.max(0, Number(p.otherDays) || 0)),
-                otherLabel: String(p.otherLabel ?? '').slice(0, 120),
-                otherRange: String(p.otherRange ?? '').slice(0, 100),
-                updatedAt: serverTimestamp(),
-              })
-            );
-          }
-
-          leaveOps.push((batch) =>
-            batch.set(
-              doc(db, 'leave_requests', r.requestId, 'audit_logs', `log_restore_${Date.now()}_${idx}`),
-              {
-                actorUid: currentStaff.uid,
-                actorName: currentStaff.fullName,
-                action: 'system_restored',
-                note: `กู้คืนข้อมูลจากไฟล์สำรอง (${restorePreview.filename})`,
-                createdAt: serverTimestamp(),
-              }
-            )
-          );
-        });
-      }
-
-      for (let i = 0; i < leaveOps.length; i += 150) {
-        const batch = writeBatch(db);
-        leaveOps.slice(i, i + 150).forEach((fn) => fn(batch));
-        await batch.commit();
-      }
-
-      await logBackupAction({
-        actionType: 'restore_json',
-        staffCount: restoreStaff ? archive.counts.staffDirectory : 0,
-        leaveRequestCount: restoreLeaves ? archive.counts.leaveRequests : 0,
-        settingsIncluded: Boolean(restoreSettings && archive.data.systemSettings),
-        checksumSha256: archive.checksumSha256,
-        note: `กู้คืนข้อมูลจากไฟล์ ${restorePreview.filename}`,
-      });
-
-      setRestorePreview(null);
-      setRestoreConfirmed(false);
-      setStatusBanner({
-        type: 'ok',
-        text: 'กู้คืนข้อมูลจากไฟล์สำรองเข้าสู่ฐานข้อมูลเรียบร้อยแล้ว',
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'backup_restore');
-    } finally {
-      setRestoring(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* Header & Sub-navigation */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-teal-700">ศูนย์ควบคุมผู้ดูแลระบบ · สสอ.ดอนพุด</p>
-          <h2 className="text-xl font-bold text-slate-900 mt-0.5">
+          <p className="text-xs font-medium text-teal-700 dark:text-teal-400">ศูนย์ควบคุมผู้ดูแลระบบ · สสอ.ดอนพุด</p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
             ผู้ดูแลระบบ การแก้ไขข้อมูลทั้งหมด และการสำรองข้อมูล
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             กำหนดสิทธิ์ผู้ดูแลระบบ แก้ไขการตั้งค่าหน่วยงาน ปรับปรุงข้อมูลบุคลากร/ใบลา และสำรอง-กู้คืนฐานข้อมูล
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto shrink-0">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto shrink-0">
           {(
             [
               { id: 'settings', label: 'ผู้ดูแล & ตั้งค่าระบบ', icon: Settings },
               { id: 'editor', label: 'แก้ไขบุคลากร & ใบลา', icon: Pencil },
-              { id: 'backup', label: 'สำรอง & กู้คืนข้อมูล', icon: DatabaseBackup },
+              { id: 'backup', label: 'สำรอง & นำกลับ (.json)', icon: DatabaseBackup },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1146,8 +733,8 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                 onClick={() => setSubTab(tab.id)}
                 className={`min-h-[42px] px-3.5 py-2 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   subTab === tab.id
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -1162,8 +749,8 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
         <div
           className={`border rounded-xl p-3.5 text-sm flex items-center justify-between gap-3 ${
             statusBanner.type === 'ok'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-300'
+              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -1188,38 +775,38 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
       {subTab === 'settings' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Admin Privileges Management */}
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   จัดการสิทธิ์ผู้ดูแลระบบ (System Admins)
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   ผู้ดูแลระบบสามารถแก้ไขข้อมูลทั้งหมด ตั้งค่าหน่วยงาน และสำรองฐานข้อมูลได้
                 </p>
               </div>
-              <ShieldCheck className="w-5 h-5 text-teal-700 shrink-0" />
+              <ShieldCheck className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" />
             </div>
 
-            <div className="border border-teal-200 bg-teal-50/50 rounded-xl p-3.5 text-xs space-y-1">
-              <p className="font-semibold text-teal-900">ผู้ดูแลระบบหลัก (Bootstrap Admin)</p>
-              <p className="text-teal-800 font-mono-tabular">tibularbell@gmail.com</p>
-              <p className="text-teal-700">
+            <div className="border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/40 rounded-xl p-3.5 text-xs space-y-1">
+              <p className="font-semibold text-teal-900 dark:text-teal-200">ผู้ดูแลระบบหลัก (Bootstrap Admin)</p>
+              <p className="text-teal-800 dark:text-teal-300 font-mono-tabular">tibularbell@gmail.com</p>
+              <p className="text-teal-700 dark:text-teal-400">
                 มีสิทธิ์สูงสุดในการแต่งตั้งหรือเพิกถอนสิทธิ์ผู้ดูแลระบบเพิ่มเติม
               </p>
             </div>
 
             {isBootstrapAdmin ? (
-              <form onSubmit={handleGrantAdmin} className="space-y-3 border-b border-slate-100 pb-4">
-                <p className="text-xs font-semibold text-slate-800">เพิ่มผู้ดูแลระบบใหม่</p>
+              <form onSubmit={handleGrantAdmin} className="space-y-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">เพิ่มผู้ดูแลระบบใหม่</p>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
                     เลือกบุคลากรในทำเนียบ
                   </label>
                   <select
                     value={grantUid}
                     onChange={(e) => setGrantUid(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                   >
                     <option value="">-- เลือกบุคลากร --</option>
                     {staffList
@@ -1232,7 +819,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
                     อีเมล Google Account ของผู้รับสิทธิ์
                   </label>
                   <input
@@ -1242,48 +829,48 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                     value={grantEmail}
                     onChange={(e) => setGrantEmail(e.target.value)}
                     placeholder="user@gmail.com"
-                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={grantBusy || !grantUid}
-                  className="w-full min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-xl cursor-pointer"
+                  className="w-full min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-medium rounded-xl cursor-pointer"
                 >
                   {grantBusy ? 'กำลังบันทึก...' : 'แต่งตั้งเป็นผู้ดูแลระบบ'}
                 </button>
               </form>
             ) : (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
                 การแต่งตั้งหรือถอนสิทธิ์ผู้ดูแลระบบระดับสูงสุดสงวนสิทธิ์เฉพาะบัญชีหลัก (tibularbell@gmail.com)
               </p>
             )}
 
             <div className="space-y-2.5">
-              <p className="text-xs font-semibold text-slate-700">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 รายชื่อผู้ดูแลระบบที่ได้รับแต่งตั้ง
               </p>
               {isBootstrapAdmin ? (
                 adminMarkers.length === 0 ? (
-                  <p className="text-xs text-slate-500">ยังไม่มีผู้ดูแลระบบที่แต่งตั้งเพิ่มเติม</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">ยังไม่มีผู้ดูแลระบบที่แต่งตั้งเพิ่มเติม</p>
                 ) : (
-                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
                     {adminMarkers.map((am) => {
                       const matched = staffList.find((s) => s.uid === am.uid);
                       return (
                         <div key={am.uid} className="p-3 flex items-center justify-between gap-3">
                           <div>
-                            <p className="text-sm font-medium text-slate-900">
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                               {matched?.fullName ?? am.uid}
                             </p>
-                            <p className="text-xs text-slate-500">{am.email}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">{am.email}</p>
                           </div>
                           {am.uid !== currentStaff.uid && (
                             <button
                               type="button"
                               disabled={grantBusy}
                               onClick={() => void handleRevokeAdmin(am.uid)}
-                              className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-rose-700 border border-rose-200 hover:bg-rose-50 rounded-lg cursor-pointer"
+                              className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg cursor-pointer"
                             >
                               ถอนสิทธิ์
                             </button>
@@ -1294,13 +881,13 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   </div>
                 )
               ) : (
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
                   {staffList
                     .filter((s) => s.role === 'admin')
                     .map((s) => (
                       <div key={s.uid} className="p-3">
-                        <p className="text-sm font-medium text-slate-900">{s.fullName}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{s.fullName}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {s.position} · {s.department}
                         </p>
                       </div>
@@ -1313,20 +900,20 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
           {/* System Settings Form */}
           <form
             onSubmit={handleSaveSystemSettings}
-            className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5"
+            className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5"
           >
-            <div className="border-b border-slate-100 pb-4">
-              <h3 className="text-base font-semibold text-slate-900">
+            <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 ตั้งค่าข้อมูลพื้นฐานของระบบและหน่วยสถานบริการ
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 ใช้เป็นค่าเริ่มต้นสำหรับแบบฟอร์มใบลา การคำนวณปีงบประมาณ และรายชื่อ รพ.สต. ในระบบ
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ชื่อหน่วยงานหลัก
                 </label>
                 <input
@@ -1335,24 +922,24 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   maxLength={MAX_LENGTHS.officeName}
                   value={officeName}
                   onChange={(e) => setOfficeName(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">จังหวัด</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">จังหวัด</label>
                 <input
                   type="text"
                   required
                   maxLength={MAX_LENGTHS.provinceName}
                   value={provinceName}
                   onChange={(e) => setProvinceName(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   คำขึ้นต้นเลขที่หนังสือ
                 </label>
                 <input
@@ -1361,12 +948,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   maxLength={MAX_LENGTHS.documentPrefix}
                   value={defaultDocumentPrefix}
                   onChange={(e) => setDefaultDocumentPrefix(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   เรียนถึงเริ่มต้น (ในแบบใบลา)
                 </label>
                 <input
@@ -1375,12 +962,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   maxLength={MAX_LENGTHS.addressedTo}
                   value={defaultAddressedTo}
                   onChange={(e) => setDefaultAddressedTo(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ตำแหน่งผู้มีอำนาจอนุญาตเริ่มต้น
                 </label>
                 <input
@@ -1389,13 +976,13 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   maxLength={MAX_LENGTHS.addressedTo}
                   value={defaultSupervisorTitle}
                   onChange={(e) => setDefaultSupervisorTitle(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     ปีงบประมาณ (พ.ศ.)
                   </label>
                   <input
@@ -1404,11 +991,11 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                     max={2650}
                     value={activeFiscalYear}
                     onChange={(e) => setActiveFiscalYear(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl tabular-nums"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     วันลาพักผ่อน/ปี
                   </label>
                   <input
@@ -1417,26 +1004,26 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                     max={30}
                     value={defaultAnnualVacationQuota}
                     onChange={(e) => setDefaultAnnualVacationQuota(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl tabular-nums"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={autoNotifyOnSubmit}
                 onChange={(e) => setAutoNotifyOnSubmit(e.target.checked)}
-                className="w-4 h-4 accent-teal-700"
+                className="w-4 h-4 accent-teal-700 dark:accent-teal-500"
               />
               <span>ส่งแจ้งเตือนเข้า Telegram อัตโนมัติทันทีเมื่อบุคลากรยื่นใบลาใหม่</span>
             </label>
 
             {/* Service Units Editor */}
-            <div className="border-t border-slate-100 pt-4 space-y-3">
+            <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-800">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   รายชื่อหน่วยสถานบริการในสังกัด ({deptList.length}/30 แห่ง)
                 </p>
               </div>
@@ -1448,27 +1035,27 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   value={newDeptName}
                   onChange={(e) => setNewDeptName(e.target.value)}
                   placeholder="เพิ่มหน่วยสถานบริการใหม่ เช่น รพ.สต.บ้านใหม่"
-                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
                 <button
                   type="button"
                   onClick={handleAddDepartment}
-                  className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>เพิ่มหน่วย</span>
                 </button>
               </div>
 
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-60 overflow-y-auto">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl max-h-60 overflow-y-auto">
                 {deptList.map((dept, idx) => (
                   <div key={`${dept}_${idx}`} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm">
-                    <span className="text-slate-800">{dept}</span>
+                    <span className="text-slate-800 dark:text-slate-200">{dept}</span>
                     {deptList.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setDeptList(deptList.filter((_, i) => i !== idx))}
-                        className="text-xs text-rose-700 hover:text-rose-800 px-2 py-1 cursor-pointer"
+                        className="text-xs text-rose-700 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 px-2 py-1 cursor-pointer"
                       >
                         ลบ
                       </button>
@@ -1481,7 +1068,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
             <button
               type="submit"
               disabled={savingSettings}
-              className="w-full min-h-[46px] px-5 py-2.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-medium rounded-xl cursor-pointer"
+              className="w-full min-h-[46px] px-5 py-2.5 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-sm font-medium rounded-xl cursor-pointer"
             >
               {savingSettings ? 'กำลังบันทึกการตั้งค่า...' : 'บันทึกการตั้งค่าระบบทั้งหมด'}
             </button>
@@ -1493,32 +1080,32 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
       {subTab === 'editor' && (
         <div className="space-y-6">
           {/* Staff Full Editor */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   แก้ไขข้อมูลบุคลากรและยอดวันลาทั้งหมด ({staffList.length} คน)
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   เพิ่ม แก้ไขชื่อ ตำแหน่ง หน่วยสังกัด บทบาท วันลาสะสม วันลาที่ใช้แล้ว และข้อมูลติดต่อส่วนตัว
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={staffSearch}
                     onChange={(e) => setStaffSearch(e.target.value)}
                     placeholder="ค้นหาบุคลากร..."
-                    className="min-h-[42px] pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-xl"
+                    className="min-h-[42px] pl-9 pr-3 py-1.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={openCreateStaffModal}
-                  className="min-h-[42px] px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[42px] px-4 py-2 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-medium rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>เพิ่มบุคลากรใหม่</span>
@@ -1529,7 +1116,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">ชื่อ-นามสกุล / ตำแหน่ง</th>
                     <th className="py-3 px-4">หน่วยงาน</th>
                     <th className="py-3 px-4">บทบาท</th>
@@ -1538,21 +1125,21 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                     <th className="py-3 px-4 text-right">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   {filteredStaff.map((s) => (
-                    <tr key={s.uid} className="hover:bg-slate-50/70">
+                    <tr key={s.uid} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                       <td className="py-3 px-4">
-                        <p className="font-medium text-slate-900">{s.fullName}</p>
-                        <p className="text-xs text-slate-500">{s.position}</p>
+                        <p className="font-medium text-slate-900 dark:text-slate-100">{s.fullName}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{s.position}</p>
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-700">{s.department}</td>
-                      <td className="py-3 px-4 text-xs text-slate-700">{ROLE_LABELS[s.role]}</td>
-                      <td className="py-3 px-4 text-right text-xs tabular-nums text-slate-700">
+                      <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300">{s.department}</td>
+                      <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300">{ROLE_LABELS[s.role]}</td>
+                      <td className="py-3 px-4 text-right text-xs tabular-nums text-slate-700 dark:text-slate-300">
                         {s.accumulatedVacationDays + s.annualVacationQuota} /{' '}
-                        <strong className="text-slate-900">{s.usedVacationDays}</strong>
+                        <strong className="text-slate-900 dark:text-slate-100">{s.usedVacationDays}</strong>
                       </td>
                       <td className="py-3 px-4 text-center text-xs">
-                        <span className={s.isActive ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
+                        <span className={s.isActive ? 'text-emerald-700 dark:text-emerald-400 font-medium' : 'text-rose-700 dark:text-rose-400 font-medium'}>
                           {s.isActive ? 'ใช้งาน' : 'ระงับ'}
                         </span>
                       </td>
@@ -1561,7 +1148,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => void openEditStaffModal(s)}
-                            className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             <span>แก้ไข</span>
@@ -1572,14 +1159,14 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleDeleteStaff(s.uid)}
-                                  className="min-h-[36px] px-2.5 py-1 text-xs font-medium bg-rose-700 text-white rounded-lg cursor-pointer"
+                                  className="min-h-[36px] px-2.5 py-1 text-xs font-medium bg-rose-700 hover:bg-rose-800 text-white rounded-lg cursor-pointer"
                                 >
                                   ยืนยันลบ
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteStaffUid(null)}
-                                  className="min-h-[36px] px-2 py-1 text-xs border border-slate-200 rounded-lg cursor-pointer"
+                                  className="min-h-[36px] px-2 py-1 text-xs text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                                 >
                                   ยกเลิก
                                 </button>
@@ -1588,7 +1175,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteStaffUid(s.uid)}
-                                className="min-h-[36px] px-2.5 py-1.5 text-xs text-rose-700 border border-rose-200 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                className="min-h-[36px] px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg cursor-pointer"
                                 aria-label="ลบบุคลากร"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1605,24 +1192,24 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
           </div>
 
           {/* Leave Requests Full Editor */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   แก้ไขข้อมูลคำขอการลาทั้งหมด ({leaveRequests.length} รายการ)
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   แก้ไขวันที่ลา เลขที่หนังสือ สถานะการอนุมัติ ความเห็น หรือลบรายการที่บันทึกผิดพลาด
                 </p>
               </div>
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={leaveSearch}
                   onChange={(e) => setLeaveSearch(e.target.value)}
                   placeholder="ค้นหาชื่อผู้ขอลา / เลขที่..."
-                  className="min-h-[42px] pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-xl"
+                  className="min-h-[42px] pl-9 pr-3 py-1.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
             </div>
@@ -1630,7 +1217,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">เลขที่ / ผู้ขอลา</th>
                     <th className="py-3 px-4">ประเภท</th>
                     <th className="py-3 px-4">ช่วงวันที่</th>
@@ -1639,25 +1226,25 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                     <th className="py-3 px-4 text-right">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   {filteredLeaves.map((r) => (
-                    <tr key={r.requestId} className="hover:bg-slate-50/70">
+                    <tr key={r.requestId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                       <td className="py-3 px-4">
-                        <p className="font-medium text-slate-900">{r.requesterName}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-medium text-slate-900 dark:text-slate-100">{r.requesterName}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {r.documentNo || r.requestId} · {r.department}
                         </p>
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-700">
+                      <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300">
                         {LEAVE_TYPE_LABELS[r.leaveType]}
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-700 tabular-nums">
+                      <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                         {formatThaiDateShort(r.startDate)} – {formatThaiDateShort(r.endDate)}
                       </td>
-                      <td className="py-3 px-4 text-right font-semibold tabular-nums text-slate-900">
+                      <td className="py-3 px-4 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                         {r.workingDays}
                       </td>
-                      <td className="py-3 px-4 text-xs font-medium text-slate-700">
+                      <td className="py-3 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
                         {LEAVE_STATUS_LABELS[r.status]}
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -1665,7 +1252,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => void openEditLeaveModal(r)}
-                            className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             <span>แก้ไขใบลา</span>
@@ -1675,14 +1262,14 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteLeave(r.requestId)}
-                                className="min-h-[36px] px-2.5 py-1 text-xs font-medium bg-rose-700 text-white rounded-lg cursor-pointer"
+                                className="min-h-[36px] px-2.5 py-1 text-xs font-medium bg-rose-700 hover:bg-rose-800 text-white rounded-lg cursor-pointer"
                               >
                                 ยืนยันลบ
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteLeaveId(null)}
-                                className="min-h-[36px] px-2 py-1 text-xs border border-slate-200 rounded-lg cursor-pointer"
+                                className="min-h-[36px] px-2 py-1 text-xs text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                               >
                                 ยกเลิก
                               </button>
@@ -1691,7 +1278,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteLeaveId(r.requestId)}
-                              className="min-h-[36px] px-2.5 py-1.5 text-xs text-rose-700 border border-rose-200 hover:bg-rose-50 rounded-lg cursor-pointer"
+                              className="min-h-[36px] px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg cursor-pointer"
                               aria-label="ลบคำขอการลา"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1708,258 +1295,29 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 3: DATA BACKUP & RESTORE */}
+      {/* SUB-TAB 3: DATA BACKUP & RESTORE (.JSON) */}
       {subTab === 'backup' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Export Backup & CSV */}
-          <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
-            <div className="border-b border-slate-100 pb-4 flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  สำรองข้อมูลและส่งออกรายงาน (Backup & Export)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  สำรองข้อมูลทั้งระบบเป็นไฟล์ JSON พร้อมรหัสตรวจสอบ SHA-256 และส่งออกไฟล์ Excel CSV
-                </p>
-              </div>
-              <Download className="w-5 h-5 text-teal-700 shrink-0" />
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="border border-slate-200 rounded-xl p-3">
-                <p className="text-[11px] text-slate-500">บุคลากร</p>
-                <p className="text-xl font-bold text-slate-900 tabular-nums">{staffList.length}</p>
-              </div>
-              <div className="border border-slate-200 rounded-xl p-3">
-                <p className="text-[11px] text-slate-500">คำขอการลา</p>
-                <p className="text-xl font-bold text-slate-900 tabular-nums">{leaveRequests.length}</p>
-              </div>
-              <div className="border border-slate-200 rounded-xl p-3">
-                <p className="text-[11px] text-slate-500">หน่วยงาน</p>
-                <p className="text-xl font-bold text-slate-900 tabular-nums">{departments.length}</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                disabled={backingUp}
-                onClick={() => void handleExportFullJson()}
-                className="w-full min-h-[48px] px-4 py-2.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-medium rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <DatabaseBackup className="w-4 h-4 shrink-0" />
-                <span>
-                  {backingUp
-                    ? 'กำลังรวบรวมข้อมูลทั้งระบบ...'
-                    : 'สำรองข้อมูลทั้งระบบเป็นไฟล์ JSON (Full Backup)'}
-                </span>
-              </button>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={backingUp}
-                  onClick={() => void handleExportCsv('staff')}
-                  className="min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>ส่งออกสรุปวันลาบุคลากร (CSV)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={backingUp}
-                  onClick={() => void handleExportCsv('leaves')}
-                  className="min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>ส่งออกทะเบียนใบลาทั้งหมด (CSV)</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Restore Backup */}
-          <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
-            <div className="border-b border-slate-100 pb-4 flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  กู้คืนข้อมูลจากไฟล์สำรอง (Restore JSON)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  ตรวจสอบลายนิ้วมือ SHA-256 และดูตัวอย่างรายการก่อนนำเข้าฐานข้อมูลจริง
-                </p>
-              </div>
-              <Upload className="w-5 h-5 text-slate-700 shrink-0" />
-            </div>
-
-            <label className="block border-2 border-dashed border-slate-200 hover:border-teal-600 rounded-xl p-6 text-center cursor-pointer transition-colors">
-              <input
-                type="file"
-                accept=".json,application/json"
-                onChange={(e) => void handleSelectRestoreFile(e)}
-                className="sr-only"
-              />
-              <Upload className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-              <p className="text-sm font-medium text-slate-800">
-                เลือกไฟล์สำรองข้อมูล (.json) ของระบบ สสอ.ดอนพุด
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                ระบบจะตรวจสอบโครงสร้างและ Checksum อัตโนมัติก่อนกู้คืน
-              </p>
-            </label>
-
-            {restorePreview && (
-              <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/70 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{restorePreview.filename}</span>
-                  {restorePreview.validStructure && (
-                    <span
-                      className={`font-medium ${
-                        restorePreview.checksumValid ? 'text-emerald-700' : 'text-amber-700'
-                      }`}
-                    >
-                      {restorePreview.checksumValid
-                        ? 'SHA-256 ถูกต้องสมบูรณ์'
-                        : 'คำเตือน: Checksum ไม่ตรงกัน'}
-                    </span>
-                  )}
-                </div>
-
-                {!restorePreview.validStructure || !restorePreview.archive ? (
-                  <p className="text-rose-700">{restorePreview.error}</p>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-2 text-slate-700">
-                      <p>วันที่สำรอง: {restorePreview.archive.exportedAt.slice(0, 16).replace('T', ' ')}</p>
-                      <p>ผู้สำรอง: {restorePreview.archive.exportedBy?.name}</p>
-                      <p>บุคลากรในไฟล์: {restorePreview.archive.counts.staffDirectory} คน</p>
-                      <p>คำขอการลาในไฟล์: {restorePreview.archive.counts.leaveRequests} รายการ</p>
-                    </div>
-
-                    <div className="space-y-1.5 border-t border-slate-200 pt-2.5">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={restoreSettings}
-                          onChange={(e) => setRestoreSettings(e.target.checked)}
-                          className="accent-teal-700"
-                        />
-                        <span>กู้คืนการตั้งค่าระบบและหน่วยบริการ</span>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={restoreStaff}
-                          onChange={(e) => setRestoreStaff(e.target.checked)}
-                          className="accent-teal-700"
-                        />
-                        <span>กู้คืนข้อมูลบุคลากรและข้อมูลส่วนบุคคล</span>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={restoreLeaves}
-                          onChange={(e) => setRestoreLeaves(e.target.checked)}
-                          className="accent-teal-700"
-                        />
-                        <span>กู้คืนข้อมูลคำขอการลาทั้งหมด</span>
-                      </label>
-                    </div>
-
-                    <label className="flex items-center gap-2 font-medium text-slate-900 border-t border-slate-200 pt-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={restoreConfirmed}
-                        onChange={(e) => setRestoreConfirmed(e.target.checked)}
-                        className="accent-teal-700"
-                      />
-                      <span>ยืนยันการกู้คืนและอัปเดตข้อมูลทับรายการที่ตรงกัน</span>
-                    </label>
-
-                    <button
-                      type="button"
-                      disabled={restoring || !restoreConfirmed}
-                      onClick={() => void handleExecuteRestore()}
-                      className="w-full min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-medium rounded-xl cursor-pointer"
-                    >
-                      {restoring ? 'กำลังกู้คืนข้อมูลเข้าฐานข้อมูล...' : 'เริ่มกู้คืนข้อมูลเข้าฐานข้อมูล'}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Backup Audit Log */}
-          <div className="lg:col-span-12 bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  ประวัติการสำรองและกู้คืนข้อมูล (Backup Audit Trail)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  บันทึกถาวรไม่สามารถแก้ไขหรือลบย้อนหลังได้ เพื่อความปลอดภัยและการตรวจสอบ
-                </p>
-              </div>
-              <History className="w-5 h-5 text-slate-400 shrink-0" />
-            </div>
-
-            {backupLogs.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                ยังไม่มีประวัติการสำรองข้อมูลในระบบ
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                      <th className="py-3 px-4">วัน-เวลา</th>
-                      <th className="py-3 px-4">กิจกรรม</th>
-                      <th className="py-3 px-4">ผู้ดำเนินการ</th>
-                      <th className="py-3 px-4">รายละเอียด</th>
-                      <th className="py-3 px-4">Checksum / Fingerprint</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
-                    {backupLogs.map((log) => (
-                      <tr key={log.backupId}>
-                        <td className="py-3 px-4 tabular-nums text-slate-600">
-                          {log.createdAt
-                            ? log.createdAt.toDate().toLocaleString('th-TH')
-                            : '-'}
-                        </td>
-                        <td className="py-3 px-4 font-medium text-slate-900">
-                          {log.actionType === 'export_json'
-                            ? 'สำรองข้อมูล JSON'
-                            : log.actionType === 'export_csv'
-                              ? 'ส่งออกรายงาน CSV'
-                              : 'กู้คืนข้อมูล JSON'}
-                        </td>
-                        <td className="py-3 px-4 text-slate-700">{log.createdByName}</td>
-                        <td className="py-3 px-4 text-slate-600">{log.note || '-'}</td>
-                        <td className="py-3 px-4 font-mono-tabular text-slate-500">
-                          {log.checksumSha256.slice(0, 16)}...
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
+        <JsonBackupRestorePanel
+          currentStaff={currentStaff}
+          staffList={staffList}
+          leaveRequests={leaveRequests}
+          systemSettings={systemSettings}
+          departments={departments}
+          backupLogs={backupLogs}
+          userEmail={userEmail}
+          onStatus={setStatusBanner}
+        />
       )}
 
       {/* MODAL: CREATE / EDIT STAFF */}
       {editingStaffModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveStaffModal}
-            className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {editingStaffModal.mode === 'create'
                   ? 'เพิ่มข้อมูลบุคลากรใหม่'
                   : `แก้ไขข้อมูลบุคลากร: ${editingStaffModal.fullName}`}
@@ -1967,7 +1325,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setEditingStaffModal(null)}
-                className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1975,7 +1333,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ชื่อ-นามสกุล</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ชื่อ-นามสกุล</label>
                 <input
                   type="text"
                   required
@@ -1984,12 +1342,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingStaffModal({ ...editingStaffModal, fullName: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ตำแหน่ง</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ตำแหน่ง</label>
                 <input
                   type="text"
                   required
@@ -1998,18 +1356,18 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingStaffModal({ ...editingStaffModal, position: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">หน่วยงานสังกัด</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">หน่วยงานสังกัด</label>
                 <select
                   value={editingStaffModal.department}
                   onChange={(e) =>
                     setEditingStaffModal({ ...editingStaffModal, department: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {departments.map((d) => (
                     <option key={d} value={d}>
@@ -2025,7 +1383,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ประเภทบุคลากร</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ประเภทบุคลากร</label>
                 <select
                   value={editingStaffModal.employmentType}
                   onChange={(e) =>
@@ -2034,7 +1392,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       employmentType: e.target.value as EmploymentType,
                     })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {EMPLOYMENT_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -2045,7 +1403,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">บทบาทในระบบ</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">บทบาทในระบบ</label>
                 <select
                   value={editingStaffModal.role}
                   onChange={(e) =>
@@ -2054,7 +1412,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       role: e.target.value as StaffRole,
                     })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {(Object.keys(ROLE_LABELS) as StaffRole[]).map((r) => (
                     <option key={r} value={r}>
@@ -2065,22 +1423,22 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               </div>
 
               <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={editingStaffModal.isActive}
                     onChange={(e) =>
                       setEditingStaffModal({ ...editingStaffModal, isActive: e.target.checked })
                     }
-                    className="w-4 h-4 accent-teal-700"
+                    className="w-4 h-4 accent-teal-700 dark:accent-teal-500"
                   />
                   <span>เปิดใช้งานบัญชีบุคลากร (Active)</span>
                 </label>
               </div>
 
-              <div className="sm:col-span-2 grid grid-cols-3 sm:grid-cols-6 gap-2.5 border-t border-slate-100 pt-3">
+              <div className="sm:col-span-2 grid grid-cols-3 sm:grid-cols-6 gap-2.5 border-t border-slate-100 dark:border-slate-800 pt-3">
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">สะสม (วัน)</label>
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">สะสม (วัน)</label>
                   <input
                     type="number"
                     min={0}
@@ -2093,11 +1451,11 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                         accumulatedVacationDays: e.target.value,
                       })
                     }
-                    className="w-full min-h-[40px] px-2.5 border border-slate-200 rounded-lg tabular-nums"
+                    className="w-full min-h-[40px] px-2.5 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">สิทธิปีนี้</label>
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">สิทธิปีนี้</label>
                   <input
                     type="number"
                     min={0}
@@ -2110,11 +1468,11 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                         annualVacationQuota: e.target.value,
                       })
                     }
-                    className="w-full min-h-[40px] px-2.5 border border-slate-200 rounded-lg tabular-nums"
+                    className="w-full min-h-[40px] px-2.5 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">ใช้พักผ่อน</label>
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">ใช้พักผ่อน</label>
                   <input
                     type="number"
                     min={0}
@@ -2127,11 +1485,11 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                         usedVacationDays: e.target.value,
                       })
                     }
-                    className="w-full min-h-[40px] px-2.5 border border-slate-200 rounded-lg tabular-nums"
+                    className="w-full min-h-[40px] px-2.5 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">ใช้ลาป่วย</label>
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">ใช้ลาป่วย</label>
                   <input
                     type="number"
                     min={0}
@@ -2141,11 +1499,11 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                     onChange={(e) =>
                       setEditingStaffModal({ ...editingStaffModal, usedSickDays: e.target.value })
                     }
-                    className="w-full min-h-[40px] px-2.5 border border-slate-200 rounded-lg tabular-nums"
+                    className="w-full min-h-[40px] px-2.5 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">ใช้ลากิจ</label>
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">ใช้ลากิจ</label>
                   <input
                     type="number"
                     min={0}
@@ -2158,11 +1516,11 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                         usedPersonalDays: e.target.value,
                       })
                     }
-                    className="w-full min-h-[40px] px-2.5 border border-slate-200 rounded-lg tabular-nums"
+                    className="w-full min-h-[40px] px-2.5 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">ลาอื่นๆ</label>
+                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">ลาอื่นๆ</label>
                   <input
                     type="number"
                     min={0}
@@ -2175,13 +1533,13 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                         usedOtherDays: e.target.value,
                       })
                     }
-                    className="w-full min-h-[40px] px-2.5 border border-slate-200 rounded-lg tabular-nums"
+                    className="w-full min-h-[40px] px-2.5 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg tabular-nums"
                   />
                 </div>
               </div>
 
-              <div className="sm:col-span-2 border-t border-slate-100 pt-3">
-                <p className="text-xs font-semibold text-slate-700 mb-2">
+              <div className="sm:col-span-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                   ข้อมูลส่วนบุคคลและการเชื่อมต่อ Telegram (เก็บแยกใน staff_private)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2193,7 +1551,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       setEditingStaffModal({ ...editingStaffModal, email: e.target.value })
                     }
                     placeholder="อีเมล (จำเป็นสำหรับการบันทึกข้อมูลส่วนตัว)"
-                    className="w-full min-h-[40px] px-3 border border-slate-200 rounded-xl text-xs"
+                    className="w-full min-h-[40px] px-3 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
                   />
                   <input
                     type="tel"
@@ -2203,7 +1561,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       setEditingStaffModal({ ...editingStaffModal, phone: e.target.value })
                     }
                     placeholder="เบอร์โทรศัพท์"
-                    className="w-full min-h-[40px] px-3 border border-slate-200 rounded-xl text-xs"
+                    className="w-full min-h-[40px] px-3 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
                   />
                   <input
                     type="text"
@@ -2216,7 +1574,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       })
                     }
                     placeholder="Telegram Chat ID"
-                    className="w-full min-h-[40px] px-3 border border-slate-200 rounded-xl text-xs font-mono-tabular"
+                    className="w-full min-h-[40px] px-3 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono-tabular"
                   />
                   <input
                     type="text"
@@ -2226,24 +1584,24 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       setEditingStaffModal({ ...editingStaffModal, hireDate: e.target.value })
                     }
                     placeholder="วันที่บรรจุ เช่น 1 ตุลาคม 2562"
-                    className="w-full min-h-[40px] px-3 border border-slate-200 rounded-xl text-xs"
+                    className="w-full min-h-[40px] px-3 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+            <div className="flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800 pt-4">
               <button
                 type="button"
                 onClick={() => setEditingStaffModal(null)}
-                className="min-h-[42px] px-4 py-2 text-xs font-medium border border-slate-200 rounded-xl cursor-pointer"
+                className="min-h-[42px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
                 disabled={savingStaffModal}
-                className="min-h-[42px] px-5 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-medium rounded-xl cursor-pointer"
+                className="min-h-[42px] px-5 py-2 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-xs font-medium rounded-xl cursor-pointer"
               >
                 {savingStaffModal ? 'กำลังบันทึก...' : 'บันทึกข้อมูลบุคลากร'}
               </button>
@@ -2254,19 +1612,19 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
 
       {/* MODAL: EDIT LEAVE REQUEST */}
       {editingLeaveModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveLeaveModal}
-            className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 แก้ไขข้อมูลคำขอการลา ({editingLeaveModal.requestId})
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingLeaveModal(null)}
-                className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2274,7 +1632,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">เลขที่หนังสือ</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เลขที่หนังสือ</label>
                 <input
                   type="text"
                   maxLength={MAX_LENGTHS.documentNo}
@@ -2282,12 +1640,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, documentNo: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">สถานะคำขอ</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">สถานะคำขอ</label>
                 <select
                   value={editingLeaveModal.status}
                   onChange={(e) =>
@@ -2296,7 +1654,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       status: e.target.value as LeaveStatus,
                     })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {(Object.keys(LEAVE_STATUS_LABELS) as LeaveStatus[]).map((st) => (
                     <option key={st} value={st}>
@@ -2307,7 +1665,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">ประเภทการลา</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">ประเภทการลา</label>
                 <select
                   value={editingLeaveModal.leaveType}
                   onChange={(e) =>
@@ -2316,7 +1674,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       leaveType: e.target.value as LeaveType,
                     })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((lt) => (
                     <option key={lt} value={lt}>
@@ -2327,13 +1685,13 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">หน่วยงาน</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">หน่วยงาน</label>
                 <select
                   value={editingLeaveModal.department}
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, department: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   {departments.map((d) => (
                     <option key={d} value={d}>
@@ -2349,7 +1707,7 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">วันที่เริ่มลา</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">วันที่เริ่มลา</label>
                 <input
                   type="date"
                   required
@@ -2357,12 +1715,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, startDate: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">วันที่สิ้นสุด</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">วันที่สิ้นสุด</label>
                 <input
                   type="date"
                   required
@@ -2370,12 +1728,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, endDate: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   จำนวนวันทำการ
                 </label>
                 <input
@@ -2387,12 +1745,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, workingDays: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ปีงบประมาณ (พ.ศ.)
                 </label>
                 <input
@@ -2403,12 +1761,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, fiscalYear: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl tabular-nums"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ผู้ปฏิบัติงานแทน
                 </label>
                 <input
@@ -2418,12 +1776,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, substituteName: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   ความเห็นผู้บังคับบัญชา
                 </label>
                 <input
@@ -2436,12 +1794,12 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                       supervisorComment: e.target.value,
                     })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1">เหตุผลการลา</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">เหตุผลการลา</label>
                 <input
                   type="text"
                   maxLength={MAX_LENGTHS.reason}
@@ -2449,23 +1807,23 @@ export const AdminSystemPanel: React.FC<AdminSystemPanelProps> = ({
                   onChange={(e) =>
                     setEditingLeaveModal({ ...editingLeaveModal, reason: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full min-h-[42px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+            <div className="flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800 pt-4">
               <button
                 type="button"
                 onClick={() => setEditingLeaveModal(null)}
-                className="min-h-[42px] px-4 py-2 text-xs font-medium border border-slate-200 rounded-xl cursor-pointer"
+                className="min-h-[42px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
                 disabled={savingLeaveModal}
-                className="min-h-[42px] px-5 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-medium rounded-xl cursor-pointer"
+                className="min-h-[42px] px-5 py-2 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-60 text-white text-xs font-medium rounded-xl cursor-pointer"
               >
                 {savingLeaveModal ? 'กำลังบันทึก...' : 'บันทึกการแก้ไขคำขอการลา'}
               </button>

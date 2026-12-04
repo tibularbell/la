@@ -1,4 +1,27 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+@font-face {
+  font-family: "TH SarabunIT9";
+  src: local("TH SarabunIT๙"), local("TH SarabunIT9"), local("THSarabunIT9");
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "TH SarabunIT9";
+  src: local("TH SarabunIT๙ Bold"), local("TH SarabunIT9 Bold"), local("THSarabunIT9-Bold");
+  font-weight: 700;
+  font-style: normal;
+}
 
 @layer base {
   body {
@@ -6,7 +29,7 @@
   }
 
   .font-official {
-    font-family: "Sarabun", "Noto Sans Thai", sans-serif;
+    font-family: "TH SarabunIT9", "TH SarabunIT๙", "THSarabunIT9", "TH SarabunNew", "TH Sarabun", "Sarabun", "Noto Sans Thai", sans-serif;
   }
 
   .font-mono-tabular {

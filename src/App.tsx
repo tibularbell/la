@@ -11,10 +11,14 @@ import {
   LogOut,
   Plus,
   Settings,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
 import { seedDonPhutSampleData } from './lib/seedData';
 import { getCurrentFiscalYear } from './lib/thaiDate';
+import { applyTheme, getInitialTheme } from './lib/theme';
+import type { ThemeMode } from './lib/theme';
 import { AuthGate } from './components/AuthGate';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 import { LeaveRequestForm } from './components/LeaveRequestForm';
@@ -37,6 +41,7 @@ type ActiveTab = 'dashboard' | 'apply' | 'approvals' | 'record_card' | 'personne
 const BOOTSTRAP_ADMIN_EMAIL = 'tibularbell@gmail.com';
 
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [currentStaff, setCurrentStaff] = useState<StaffPublicProfile | null>(null);
@@ -93,6 +98,14 @@ export default function App() {
       leaveRequests.find((r) => r.requestId === selectedRequest.requestId) ?? selectedRequest
     );
   }, [selectedRequest, leaveRequests]);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   // 1. Auth Listener
   useEffect(() => {
@@ -266,14 +279,16 @@ export default function App() {
 
   if (!authReady || (user && staffLoading)) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-sm text-slate-600">กำลังตรวจสอบสิทธิ์และการเชื่อมต่อฐานข้อมูล...</div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="text-sm text-slate-600 dark:text-slate-400">
+          กำลังตรวจสอบสิทธิ์และการเชื่อมต่อฐานข้อมูล...
+        </div>
       </div>
     );
   }
 
   if (!user) {
-    return <AuthGate mode="login" />;
+    return <AuthGate mode="login" theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   if (!currentStaff) {
@@ -283,6 +298,8 @@ export default function App() {
         userEmail={user.email ?? ''}
         userUid={user.uid}
         displayName={user.displayName ?? ''}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onProfileCreated={(profile) => setCurrentStaff(profile)}
       />
     );
@@ -293,21 +310,21 @@ export default function App() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
       {/* Top Navigation Bar (Strict 3-Zone Contract, Hidden in Print) */}
-      <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-8">
+      <header className="no-print sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
-            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
           >
             สสอ.ดอนพุด
           </button>
 
           {/* Zone 2: Clean Single-Line Text Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
             {[
               { id: 'dashboard' as const, label: 'แดชบอร์ด' },
               { id: 'apply' as const, label: 'ยื่นใบลา' },
@@ -328,8 +345,8 @@ export default function App() {
                 onClick={() => setActiveTab(nav.id)}
                 className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === nav.id
-                    ? 'border-teal-700 text-slate-900 font-semibold'
-                    : 'border-transparent hover:text-slate-900'
+                    ? 'border-teal-700 dark:border-teal-400 text-slate-900 dark:text-slate-100 font-semibold'
+                    : 'border-transparent hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {nav.label}
@@ -337,12 +354,27 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: 1 Primary Action */}
+          {/* Zone 3: Theme Toggle & Primary Action */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+              title={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+              className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-600 shrink-0" />
+              )}
+              <span className="hidden sm:inline">{theme === 'dark' ? 'สว่าง' : 'มืด'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('apply')}
-              className="min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4 shrink-0" />
               <span>ยื่นใบลาใหม่</span>
@@ -354,9 +386,9 @@ export default function App() {
       {/* Main Content Workspace */}
       <main className="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 pb-24 md:pb-12 space-y-6">
         {/* Contextual User Identity Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 border-b border-slate-200/80 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-800 pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-slate-800">{currentStaff.fullName}</span>
+            <span className="font-medium text-slate-800 dark:text-slate-200">{currentStaff.fullName}</span>
             <span aria-hidden="true">·</span>
             <span>{currentStaff.position}</span>
             <span aria-hidden="true">·</span>
@@ -365,7 +397,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => signOut(auth)}
-            className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+            className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>ออกจากระบบ</span>
@@ -459,7 +491,7 @@ export default function App() {
       {/* Mobile Bottom Thumb-Zone Navigation (< md) */}
       <nav
         aria-label="เมนูหลักมือถือ"
-        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe"
       >
         <div className={`grid items-center h-16 ${isAdmin ? 'grid-cols-6' : 'grid-cols-5'}`}>
           {[
@@ -478,7 +510,7 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 ${
-                  active ? 'text-teal-700 font-semibold' : 'text-slate-500'
+                  active ? 'text-teal-700 dark:text-teal-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -497,6 +529,14 @@ export default function App() {
         staffProfile={printStaff}
         fiscalYear={printFiscalYear}
         staffRecords={printRecords}
+        allRequesterRecords={
+          printRequest || printStaff
+            ? leaveRequests.filter(
+                (r) => r.requesterUid === (printRequest?.requesterUid ?? printStaff?.uid)
+              )
+            : []
+        }
+        officeName={systemSettings?.officeName}
         onClose={() => setPrintOpen(false)}
       />
     </div>
