@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { EditLeaveModal } from './EditLeaveModal';
 import { MonthlyLeaveChart } from './MonthlyLeaveChart';
-import { SharedLeaveCalendar } from './SharedLeaveCalendar';
+import { LeaveTypePieChart } from './LeaveTypePieChart';
+import { LeaveCalendar } from './LeaveCalendar';
 import {
   DON_PHUT_DEPARTMENTS,
   LEAVE_STATUS_LABELS,
@@ -486,11 +487,21 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         onCreateLeave={() => onNavigateTab('apply')}
       />
 
-      {/* Shared Leave & Staffing Coverage Calendar */}
-      <SharedLeaveCalendar
+      {/* Cumulative Leave Days by Category Pie Chart (Recharts) */}
+      <LeaveTypePieChart
+        leaveRequests={leaveRequests}
+        fiscalYear={fiscalFilter}
+        departments={activeDepartments}
+        loading={loading}
+        onCreateLeave={() => onNavigateTab('apply')}
+      />
+
+      {/* Monthly Leave Calendar with Colored Dots by Leave Type */}
+      <LeaveCalendar
         staffList={staffList}
         leaveRequests={leaveRequests}
         departments={activeDepartments}
+        loading={loading}
         onInspectApproval={onInspectApproval}
         onSelectRequestForPrint={onSelectRequestForPrint}
       />
