@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { X, Save, AlertCircle, Info } from 'lucide-react';
+import { X, Save, AlertCircle, AlertTriangle, Info } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { evaluateLeaveBalance } from '../lib/leaveBalance';
 import {
   calculateCalendarDays,
   calculateWorkingDays,
   formatThaiDateFull,
   getFiscalYearFromIso,
 } from '../lib/thaiDate';
+import { WarningToast } from './WarningToast';
 import {
   DON_PHUT_DEPARTMENTS,
   LEAVE_STATUS_LABELS,
@@ -26,6 +28,7 @@ interface EditLeaveModalProps {
   request: LeaveRequest;
   currentStaff: StaffPublicProfile;
   staffList: StaffPublicProfile[];
+  leaveRequests?: LeaveRequest[];
   departments?: string[];
   isAdmin: boolean;
   onClose: () => void;
@@ -36,6 +39,7 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
   request,
   currentStaff,
   staffList,
+  leaveRequests = [],
   departments,
   isAdmin,
   onClose,
@@ -81,6 +85,8 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
+  const [warningToastOpen, setWarningToastOpen] = useState(false);
+  const lastWarningKeyRef = useRef<string>('');
 
   useEffect(() => {
     let active = true;
@@ -129,6 +135,51 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
     return calculateWorkingDays(startDate, endDate);
   }, [startDate, endDate, leaveType]);
 
+  const effectiveEditDays = Number(manualDays) || autoWorkingDays;
+  const requesterProfile = useMemo(
+    () => staffList.find((s) => s.uid === request.requesterUid) ?? currentStaff,
+    [staffList, request.requesterUid, currentStaff]
+  );
+
+  const editFiscalYear = useMemo(() => getFiscalYearFromIso(startDate), [startDate]);
+
+  const balanceEval = useMemo(
+    () =>
+      evaluateLeaveBalance({
+        staff: requesterProfile,
+        leaveRequests,
+        leaveType,
+        requestedDays: effectiveEditDays,
+        fiscalYear: editFiscalYear,
+        overseasVacationDays: Number(vacationDays) || 0,
+        excludeRequestId: request.requestId,
+      }),
+    [
+      requesterProfile,
+      leaveRequests,
+      leaveType,
+      effectiveEditDays,
+      editFiscalYear,
+      vacationDays,
+      request.requestId,
+    ]
+  );
+
+  useEffect(() => {
+    if (loadingPrivate || balanceEval.severity === 'none') {
+      if (balanceEval.severity === 'none') {
+        lastWarningKeyRef.current = '';
+        setWarningToastOpen(false);
+      }
+      return;
+    }
+    const key = `${balanceEval.severity}|${balanceEval.reason}|${balanceEval.message}`;
+    if (key !== lastWarningKeyRef.current) {
+      lastWarningKeyRef.current = key;
+      setWarningToastOpen(true);
+    }
+  }, [loadingPrivate, balanceEval.severity, balanceEval.reason, balanceEval.message]);
+
   const colleagues = useMemo(
     () => staffList.filter((s) => s.uid !== request.requesterUid && s.isActive),
     [staffList, request.requesterUid]
@@ -154,6 +205,12 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
     const parsedDays = Math.min(180, Math.max(0.5, Number(manualDays) || autoWorkingDays));
     if (parsedDays <= 0 || parsedDays > 180) {
       setErr('จำนวนวันทำการต้องอยู่ระหว่าง 0.5 ถึง 180 วัน');
+      return;
+    }
+
+    if (!isAdmin && balanceEval.blocksVacationSubmit) {
+      setErr(balanceEval.message);
+      setWarningToastOpen(true);
       return;
     }
 
@@ -264,6 +321,13 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <WarningToast
+        open={warningToastOpen}
+        severity={balanceEval.severity}
+        title={balanceEval.title}
+        message={balanceEval.message}
+        onClose={() => setWarningToastOpen(false)}
+      />
       <form
         onSubmit={handleSave}
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
@@ -657,6 +721,29 @@ export const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
                   className="w-full min-h-[44px] px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
                 />
               </div>
+            </div>
+          </div>
+        )}
+
+        {!loadingPrivate && balanceEval.severity !== 'none' && (
+          <div
+            role="alert"
+            className={`flex items-start gap-2.5 text-xs rounded-xl border p-3 ${
+              balanceEval.severity === 'critical'
+                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+            }`}
+          >
+            <AlertTriangle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                balanceEval.severity === 'critical'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-amber-600 dark:text-amber-400'
+              }`}
+            />
+            <div className="space-y-0.5">
+              <p className="font-semibold">Warning · {balanceEval.title}</p>
+              <p className="opacity-90 leading-relaxed">{balanceEval.message}</p>
             </div>
           </div>
         )}

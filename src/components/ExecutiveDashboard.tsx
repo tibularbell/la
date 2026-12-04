@@ -741,6 +741,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           request={editingRequest}
           currentStaff={currentStaff}
           staffList={staffList}
+          leaveRequests={leaveRequests}
           departments={activeDepartments}
           isAdmin={isAdmin}
           onClose={() => setEditingRequest(null)}

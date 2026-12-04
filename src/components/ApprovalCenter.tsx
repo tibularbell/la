@@ -767,6 +767,7 @@ export const ApprovalCenter: React.FC<ApprovalCenterProps> = ({
           request={activeReq}
           currentStaff={currentStaff}
           staffList={staffList}
+          leaveRequests={leaveRequests}
           departments={departments}
           isAdmin={isAdmin}
           onClose={() => setEditModalOpen(false)}

@@ -428,6 +428,7 @@ export default function App() {
           <LeaveRequestForm
             currentStaff={currentStaff}
             staffList={staffList}
+            leaveRequests={leaveRequests}
             systemSettings={systemSettings}
             getIdToken={getIdToken}
             onSubmitted={(newReq, telegramDispatch) => {

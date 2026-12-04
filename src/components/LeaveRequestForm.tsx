@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { Sparkles, Send, CalendarCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Sparkles, Send, CalendarCheck, AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { evaluateLeaveBalance } from '../lib/leaveBalance';
 import {
   calculateCalendarDays,
   calculateWorkingDays,
   formatThaiDateFull,
   getFiscalYearFromIso,
 } from '../lib/thaiDate';
+import { WarningToast } from './WarningToast';
 import {
   LEAVE_TYPE_LABELS,
   MAX_LENGTHS,
@@ -25,6 +27,7 @@ import type {
 interface LeaveRequestFormProps {
   currentStaff: StaffPublicProfile;
   staffList: StaffPublicProfile[];
+  leaveRequests?: LeaveRequest[];
   systemSettings?: SystemSettings | null;
   getIdToken: () => Promise<string | null>;
   onSubmitted: (req: LeaveRequest, telegramDispatch: TelegramDispatchResponse | null) => void;
@@ -43,6 +46,7 @@ const LEAVE_OPTIONS: { value: LeaveType; label: string; hint: string }[] = [
 export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
   currentStaff,
   staffList,
+  leaveRequests = [],
   systemSettings,
   getIdToken,
   onSubmitted,
@@ -81,6 +85,9 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState('');
+  const [warningToastOpen, setWarningToastOpen] = useState(false);
+  const [ackPendingOverflow, setAckPendingOverflow] = useState(false);
+  const lastWarningKeyRef = useRef<string>('');
 
   // Pre-fill own contact phone & address from isolated staff_private
   useEffect(() => {
@@ -127,9 +134,37 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
     return currentStaff.usedOtherDays;
   }, [leaveType, currentStaff]);
 
-  const totalAvailableVacation =
-    currentStaff.accumulatedVacationDays + currentStaff.annualVacationQuota;
-  const remainingVacationAfter = totalAvailableVacation - currentStaff.usedVacationDays - effectiveDays;
+  const startFiscalYear = useMemo(() => getFiscalYearFromIso(startDate), [startDate]);
+
+  const balanceEval = useMemo(
+    () =>
+      evaluateLeaveBalance({
+        staff: currentStaff,
+        leaveRequests,
+        leaveType,
+        requestedDays: effectiveDays,
+        fiscalYear: startFiscalYear,
+        overseasVacationDays: Number(vacationDays) || 0,
+      }),
+    [currentStaff, leaveRequests, leaveType, effectiveDays, startFiscalYear, vacationDays]
+  );
+
+  const totalAvailableVacation = balanceEval.totalVacationEntitlement;
+  const remainingVacationAfter = balanceEval.projectedVacationAfterRequest;
+
+  useEffect(() => {
+    setAckPendingOverflow(false);
+    if (balanceEval.severity === 'none') {
+      lastWarningKeyRef.current = '';
+      setWarningToastOpen(false);
+      return;
+    }
+    const key = `${balanceEval.severity}|${balanceEval.reason}|${balanceEval.message}`;
+    if (key !== lastWarningKeyRef.current) {
+      lastWarningKeyRef.current = key;
+      setWarningToastOpen(true);
+    }
+  }, [balanceEval.severity, balanceEval.reason, balanceEval.message]);
 
   const colleagues = useMemo(
     () => staffList.filter((s) => s.uid !== currentStaff.uid && s.isActive),
@@ -212,8 +247,16 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
       setSubmitErr('จำนวนวันทำการต้องอยู่ระหว่าง 0.5 ถึง 180 วัน');
       return;
     }
-    if (leaveType === 'vacation' && remainingVacationAfter < 0) {
-      setSubmitErr('วันลาพักผ่อนสะสมและประจำปีคงเหลือไม่เพียงพอสำหรับการลาครั้งนี้');
+    if (balanceEval.blocksVacationSubmit || (leaveType === 'overseas' && balanceEval.reason === 'exceeds_balance')) {
+      setSubmitErr(balanceEval.message);
+      setWarningToastOpen(true);
+      return;
+    }
+    if (balanceEval.reason === 'exceeds_with_pending' && !ackPendingOverflow) {
+      setSubmitErr(
+        'คำขอนี้อาจเกินสิทธิวันลาพักผ่อนเมื่อรวมคำขอที่รออนุมัติ กรุณาติ๊กยืนยันรับทราบคำเตือนหรือปรับลดจำนวนวันลา'
+      );
+      setWarningToastOpen(true);
       return;
     }
     if (leaveType === 'overseas' && (!overseasCountry.trim() || !overseasPurpose.trim())) {
@@ -350,6 +393,13 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <WarningToast
+        open={warningToastOpen}
+        severity={balanceEval.severity}
+        title={balanceEval.title}
+        message={balanceEval.message}
+        onClose={() => setWarningToastOpen(false)}
+      />
       {/* Left/Top: AI Smart Leave Assistant */}
       <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
@@ -428,7 +478,16 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
         {/* Live Entitlement Summary */}
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">สรุปสิทธิวันลาพักผ่อนของคุณ</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              สรุปสิทธิวันลาพักผ่อน (ปีงบ {startFiscalYear})
+            </p>
+            {balanceEval.pendingVacationDays > 0 && (
+              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 tabular-nums">
+                รออนุมัติ {balanceEval.pendingVacationDays} วัน
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-2.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">สะสม+ปีนี้</p>
@@ -437,16 +496,28 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
               </p>
             </div>
             <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-2.5">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">ใช้ไปแล้ว</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">ใช้แล้ว/รอผล</p>
               <p className="text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                {currentStaff.usedVacationDays}
+                {currentStaff.usedVacationDays + balanceEval.pendingVacationDays}
               </p>
             </div>
-            <div className="border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 rounded-lg p-2.5">
+            <div
+              className={`border rounded-lg p-2.5 ${
+                remainingVacationAfter < 0
+                  ? 'border-rose-300 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/30'
+                  : remainingVacationAfter === 0
+                    ? 'border-amber-300 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40'
+              }`}
+            >
               <p className="text-[11px] text-slate-500 dark:text-slate-400">หลังลาครั้งนี้</p>
               <p
                 className={`text-base font-bold tabular-nums ${
-                  remainingVacationAfter < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-teal-700 dark:text-teal-400'
+                  remainingVacationAfter < 0
+                    ? 'text-rose-700 dark:text-rose-400'
+                    : remainingVacationAfter === 0
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
                 {remainingVacationAfter}
@@ -578,6 +649,52 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Inline Annual Leave Balance Warning Indicator */}
+        {balanceEval.severity !== 'none' && (
+          <div
+            role="alert"
+            className={`rounded-xl border p-3.5 space-y-2 text-xs ${
+              balanceEval.severity === 'critical'
+                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  balanceEval.severity === 'critical'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-amber-600 dark:text-amber-400'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="space-y-1 flex-1">
+                <p className="font-semibold">
+                  Warning · {balanceEval.title}
+                </p>
+                <p className="leading-relaxed opacity-90">{balanceEval.message}</p>
+              </div>
+            </div>
+
+            {balanceEval.reason === 'exceeds_with_pending' && (
+              <label className="flex items-start gap-2 pt-1 pl-6 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={ackPendingOverflow}
+                  onChange={(e) => {
+                    setAckPendingOverflow(e.target.checked);
+                    if (e.target.checked) setSubmitErr('');
+                  }}
+                  className="mt-0.5 rounded border-amber-400 text-teal-700 focus:ring-teal-600"
+                />
+                <span className="font-medium">
+                  รับทราบคำเตือนและยืนยันส่งคำขอ (หากคำขอก่อนหน้าได้รับอนุมัติ คำขอนี้อาจไม่ได้รับอนุญาต)
+                </span>
+              </label>
+            )}
+          </div>
+        )}
 
         {/* Conditional Overseas Travel Memorandum Fields */}
         {leaveType === 'overseas' && (
