@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { EditLeaveModal } from './EditLeaveModal';
 import { MonthlyLeaveChart } from './MonthlyLeaveChart';
+import { LeaveTrendLineChart } from './LeaveTrendLineChart';
 import { LeaveTypePieChart } from './LeaveTypePieChart';
 import { LeaveCalendar } from './LeaveCalendar';
 import {
@@ -482,6 +483,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       <MonthlyLeaveChart
         leaveRequests={leaveRequests}
         fiscalYear={fiscalFilter}
+        departments={activeDepartments}
+        loading={loading}
+        onCreateLeave={() => onNavigateTab('apply')}
+      />
+
+      {/* Rolling 12-Month Leave Trend Line Chart (Recharts) */}
+      <LeaveTrendLineChart
+        leaveRequests={leaveRequests}
         departments={activeDepartments}
         loading={loading}
         onCreateLeave={() => onNavigateTab('apply')}
